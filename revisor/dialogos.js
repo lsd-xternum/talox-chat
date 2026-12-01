@@ -1,5 +1,5 @@
 // Avisos, confirmaciones y pedidos de texto propios de TaloX, en lugar de los cuadros del navegador (alert, confirm, prompt):
-// no bloquean la página, se leen bien en el móvil y respetan los colores de Xternum.
+// no bloquean la página, se leen bien en el móvil y respetan los colores de XTERNUM.
 // Uso: TaloXDialogo.aviso(texto) | .confirmar(texto, {si, no}) -> Promise<boolean> | .pedirTexto(texto, {etiqueta, si}) -> Promise<string|null> (null si se cancela; texto, posiblemente vacío, si se acepta)
 (function () {
   if (window.TaloXDialogo) return;
