@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
       safeSelect("talox_config"),
       safeSelect("mejoras_talox", "titulo, categoria, prioridad, estado"),
       safeSelect("flujos_n8n_activos", "capacidad_codigo, nombre, lo_que_resuelve_solo"),
-      safeSelect("clientes_carpetas", "cliente_nombre"),
+      safeSelect("clientes", "nombre, activo"),
       safeSelect("productos", "codigo, nombre, area_codigo, descripcion, activo, tipo"),
       safeSelect("producto_plantillas", "producto_codigo, plantilla_codigo, orden"),
       safeSelect("plantillas", "codigo, nombre, estado, activo, workflow_id, contrato_estado")
@@ -86,7 +86,8 @@ Deno.serve(async (req: Request) => {
     const promptRow = configData.find((r: any) => r.id === "system_prompt");
     const basePrompt = promptRow?.valor || body.system || "";
 
-    const clientes = [...new Set(clientesData.map((c: any) => c.cliente_nombre).filter(Boolean))];
+    // Los clientes salen de la tabla clientes (que nace de la lista de cuentas de Asana); las carpetas de Drive cuelgan de ellos.
+    const clientes = [...new Set(clientesData.filter((c: any) => c.activo !== false).map((c: any) => c.nombre).filter(Boolean))].sort();
     const mejorasPendientes = mejorasData.filter((m: any) => m.estado === "pendiente" || m.estado === "aprobado");
 
     // 4. Inyección del contexto dinámico de Supabase
