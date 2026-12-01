@@ -88,7 +88,7 @@
     if (P.especialista_solicitado && !P.workflow_id) h += '<div class="aviso-caja"><div>Ya se pidió un especialista nuevo para esta plantilla (está en la cola de mejoras de TaloX). Hasta que exista y lo elijas acá, la plantilla no se puede aprobar ni usar.</div></div>';
 
     h += '<div class="campo-card"><div class="campo-cab"><div><span class="etq">Producto</span>' + marca('productos') + '</div></div><div class="campo-cuerpo">';
-    h += '<div class="hint">Marca uno o más productos de Xternum en los que se entrega este documento. Así TaloX lo ofrece cuando se pide ese producto.</div><div class="chips">';
+    h += '<div class="hint">Marca uno o más productos de XTERNUM en los que se entrega este documento. Así TaloX lo ofrece cuando se pide ese producto.</div><div class="chips">';
     (CAT.productos || []).forEach(function (p) {
       var on = A.productos.indexOf(p.codigo) >= 0;
       h += '<label><input type="checkbox" data-alta-prod="' + esc(p.codigo) + '"' + (on ? ' checked' : '') + '> ' + esc(p.nombre) + '</label>';
@@ -104,7 +104,7 @@
     (CAT.areas || []).forEach(function (a) { h += '<option value="' + esc(a.codigo) + '"' + (a.codigo === A.area ? ' selected' : '') + '>' + esc(a.nombre) + '</option>'; });
     h += '</select></div>';
     h += '<div class="cmp"><label class="t">Se entrega a' + marca('destinatario') + '</label><select id="alta-dest">';
-    (CAT.destinatarios || []).forEach(function (d) { h += '<option value="' + esc(d) + '"' + (d === A.destinatario ? ' selected' : '') + '>' + (d === 'interno' ? 'Uso interno de Xternum' : 'El cliente') + '</option>'; });
+    (CAT.destinatarios || []).forEach(function (d) { h += '<option value="' + esc(d) + '"' + (d === A.destinatario ? ' selected' : '') + '>' + (d === 'interno' ? 'Uso interno de XTERNUM' : 'El cliente') + '</option>'; });
     h += '</select></div></div>';
     h += '<div class="cmp"><label class="t">Para qué sirve este entregable' + marca('descripcion') + '</label><div class="hint" style="margin:2px 0 6px;">Qué es, en qué pedidos aplica y qué NO incluye. Es lo que TaloX lee para elegir entre plantillas parecidas.</div><textarea id="alta-desc" rows="4">' + esc(A.descripcion) + '</textarea></div>';
     h += '<div class="cmp"><label class="t">Palabras clave' + marca('palabras') + '</label><div class="hint" style="margin:2px 0 6px;">Términos con los que se nombraría este entregable en un pedido, separados por comas.</div><input type="text" id="alta-kw" value="' + esc(A.palabras) + '"></div>';
