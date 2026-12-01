@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
       safeSelect("mejoras_talox", "titulo, categoria, prioridad, estado"),
       safeSelect("flujos_n8n_activos", "capacidad_codigo, nombre, lo_que_resuelve_solo"),
       safeSelect("clientes_carpetas", "cliente_nombre"),
-      safeSelect("productos", "codigo, nombre, area_codigo, descripcion, activo"),
+      safeSelect("productos", "codigo, nombre, area_codigo, descripcion, activo, tipo"),
       safeSelect("producto_plantillas", "producto_codigo, plantilla_codigo, orden"),
       safeSelect("plantillas", "codigo, nombre, estado, activo, workflow_id, contrato_estado")
     ]);
@@ -61,7 +61,8 @@ Deno.serve(async (req: Request) => {
     const plantillaPorCodigo = new Map(
       plantillasData.filter((p: any) => p.activo !== false).map((p: any) => [p.codigo, p])
     );
-    const productosActivos = productosData.filter((p: any) => p.activo !== false);
+    // Solo servicios: las familias de propuesta comercial (tipo = 'propuesta') van por la línea TaloX-Com.
+    const productosActivos = productosData.filter((p: any) => p.activo !== false && p.tipo !== "propuesta");
 
     const lineaPlantilla = (p: any, n: number) => {
       const avisos: string[] = [];
@@ -109,15 +110,13 @@ CONFIGURACIÓN OPERATIVA DEL SISTEMA (talox_config):
 ${
   configData.length > 0
     ? configData
-        .filter((c: any) => c.id !== "system_prompt")
+        .filter((c: any) => c.id !== "system_prompt" && !String(c.id).startsWith("system_prompt_previo"))
         .map((c: any) => `- ${c.id}: ${c.valor} (${c.descripcion || c.tipo || ""})`)
         .join("\n")
     : "Sin variables de configuración."
 }
 ---
 `;
-
-    const systemFinal = `${basePrompt}\n\n${contextoSupabase}`;
 
     // 5. Sanitizar mensajes para Anthropic
     let sanitizedMessages = (body.messages || []).filter(
@@ -126,6 +125,47 @@ ${
     while (sanitizedMessages.length > 0 && sanitizedMessages[0].role === "assistant") {
       sanitizedMessages.shift();
     }
+
+    // 5b. Línea TaloX-Com: si el consultor habla de una propuesta comercial, se calculan los leads más probables
+    //     (por URL de Asana, cliente y texto) para que el chat los proponga y el consultor los confirme.
+    let contextoPropuestas = "";
+    try {
+      const textoUsuario = sanitizedMessages
+        .filter((m: any) => m.role === "user")
+        .slice(-3)
+        .map((m: any) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+        .join("\n");
+      const hablaDePropuesta = /propuest|cotizaci|presupuest|oferta|licitaci/i.test(textoUsuario) || /app\.asana\.com/i.test(textoUsuario);
+      if (hablaDePropuesta) {
+        const urlAsana = (textoUsuario.match(/https?:\/\/app\.asana\.com\/[^\s)>\]"']+/g) || []).pop() || null;
+        const { data: sug } = await supabase.rpc("lead_sugerir", {
+          p_cliente: null,
+          p_texto: textoUsuario.slice(0, 1500),
+          p_url: urlAsana
+        });
+        const tiposPropuesta = productosData
+          .filter((p: any) => p.activo !== false && p.tipo === "propuesta")
+          .map((p: any) => `- "${p.codigo}" | ${p.nombre}`)
+          .join("\n");
+        const leads = ((sug && (sug as any).leads) || []).slice(0, 4);
+        const clientesProb = ((sug && (sug as any).clientes) || []).map((c: any) => c.nombre).join(", ");
+        contextoPropuestas = `
+---
+LÍNEA TALOX-COM (PROPUESTAS COMERCIALES). Calculado en tiempo real para este pedido:
+Confianza de la sugerencia: ${(sug && (sug as any).confianza) || "ninguna"}${sug && (sug as any).por_url ? " (el lead sale de la URL de Asana que pasó el consultor)" : ""}
+Clientes probables: ${clientesProb || "ninguno identificado"}
+Leads probables, del más al menos probable:
+${leads.map((l: any, i: number) => `${i + 1}. "${l.nombre}" | cuenta: ${l.cuenta || "sin cuenta"} | estado: ${l.estado || "-"} | gid: ${l.gid}`).join("\n") || "(ninguno)"}
+Tipos de propuesta disponibles:
+${tiposPropuesta || "(sin tipos)"}
+---
+`;
+      }
+    } catch (_) {
+      // la sugerencia es una ayuda: si falla, el chat sigue sin candidatos
+    }
+
+    const systemFinal = `${basePrompt}\n\n${contextoSupabase}${contextoPropuestas}`;
 
     if (sanitizedMessages.length === 0) {
       return new Response(JSON.stringify({ error: "No hay mensajes de usuario válidos para procesar." }), {
