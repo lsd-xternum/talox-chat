@@ -1082,6 +1082,7 @@
                 payload.bloqueadores = [];
                 payload.plan_agente = [];
                 payload.producto_codigo = "";
+                payload.tipo_propuesta = "";
                 payload.producto_nombre = "";
                 payload.plantillas_propuestas = [];
 
@@ -1178,7 +1179,7 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       payload = {
         solicitud_id: "", task_gid: "", asana_task_url: "", cliente_oficial: "", plantilla_codigo: "",
         producto_codigo: "", producto_nombre: "", plantillas_propuestas: [],
-        linea: "", lead_gid: "", lead_nombre: "",
+        linea: "", lead_gid: "", lead_nombre: "", tipo_propuesta: "",
         mandato_operativo: {}, solicitante: payload.solicitante || {}, referencias: {},
         estado_encuadre: "en_definicion", bloqueadores: [], plan_agente: []
       };
@@ -1485,6 +1486,7 @@ if (esEncargoInterno) {
             if (parsedState.producto_codigo) payload.producto_codigo = parsedState.producto_codigo;
             if (parsedState.producto_nombre) payload.producto_nombre = parsedState.producto_nombre;
             if (parsedState.linea) payload.linea = parsedState.linea;
+            if (parsedState.tipo_propuesta) payload.tipo_propuesta = String(parsedState.tipo_propuesta);
             if (payload.linea === 'propuesta') {
               if ('lead_gid' in parsedState) payload.lead_gid = parsedState.lead_gid ? String(parsedState.lead_gid) : '';
               if ('lead_nombre' in parsedState) payload.lead_nombre = parsedState.lead_nombre || '';
@@ -1555,6 +1557,7 @@ if (esEncargoInterno) {
           const cuerpo = {
             cliente: clienteActual,
             lead_gid: payload.lead_gid || null,
+            tipo_propuesta: payload.tipo_propuesta || null,
             producto_codigo: prodProp.indexOf('propuesta_') === 0 ? prodProp : null,
             titulo: (payload.lead_nombre || ('Propuesta ' + clienteActual)).slice(0, 160),
             solicitante_nombre: sol.nombre || null,

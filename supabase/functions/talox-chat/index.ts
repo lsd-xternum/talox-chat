@@ -47,15 +47,17 @@ Deno.serve(async (req: Request) => {
       clientesData,
       productosData,
       vinculosData,
-      plantillasData
+      plantillasData,
+      tiposPropuestaData
     ] = await Promise.all([
       safeSelect("talox_config"),
       safeSelect("mejoras_talox", "titulo, categoria, prioridad, estado"),
       safeSelect("flujos_n8n_activos", "capacidad_codigo, nombre, lo_que_resuelve_solo"),
       safeSelect("clientes", "nombre, activo"),
-      safeSelect("productos", "codigo, nombre, area_codigo, descripcion, activo, tipo"),
+      safeSelect("productos", "codigo, nombre, area_codigo, descripcion, activo, tipo, propuesta_tipo"),
       safeSelect("producto_plantillas", "producto_codigo, plantilla_codigo, orden"),
-      safeSelect("plantillas", "codigo, nombre, estado, activo, workflow_id, contrato_estado")
+      safeSelect("plantillas", "codigo, nombre, estado, activo, workflow_id, contrato_estado"),
+      safeSelect("propuesta_tipos", "codigo, nombre, descripcion, requiere_especifica, orden, activo")
     ]);
 
     const plantillaPorCodigo = new Map(
@@ -144,9 +146,16 @@ ${
           p_texto: textoUsuario.slice(0, 1500),
           p_url: urlAsana
         });
-        const tiposPropuesta = productosData
-          .filter((p: any) => p.activo !== false && p.tipo === "propuesta")
-          .map((p: any) => `- "${p.codigo}" | ${p.nombre}`)
+        const tiposActivos = tiposPropuestaData
+          .filter((t: any) => t.activo !== false)
+          .sort((a: any, b: any) => (a.orden || 0) - (b.orden || 0));
+        const tiposPropuesta = tiposActivos
+          .map((t: any) => `- "${t.codigo}" | ${t.nombre} | ${t.descripcion || ""}${t.requiere_especifica ? " | requiere elegir una propuesta específica" : ""}`)
+          .join("\n");
+        const tiposConEspecifica = new Set(tiposActivos.filter((t: any) => t.requiere_especifica).map((t: any) => t.codigo));
+        const especificas = productosData
+          .filter((p: any) => p.activo !== false && p.tipo === "propuesta" && tiposConEspecifica.has(p.propuesta_tipo))
+          .map((p: any) => `- "${p.codigo}" | ${p.nombre} | tipo: ${p.propuesta_tipo}`)
           .join("\n");
         const leads = ((sug && (sug as any).leads) || []).slice(0, 4);
         const clientesProb = ((sug && (sug as any).clientes) || []).map((c: any) => c.nombre).join(", ");
@@ -157,8 +166,10 @@ Confianza de la sugerencia: ${(sug && (sug as any).confianza) || "ninguna"}${sug
 Clientes probables: ${clientesProb || "ninguno identificado"}
 Leads probables, del más al menos probable:
 ${leads.map((l: any, i: number) => `${i + 1}. "${l.nombre}" | cuenta: ${l.cuenta || "sin cuenta"} | estado: ${l.estado || "-"} | gid: ${l.gid}`).join("\n") || "(ninguno)"}
-Tipos de propuesta disponibles:
+Tipos de propuesta (cómo se arma):
 ${tiposPropuesta || "(sin tipos)"}
+Propuestas específicas del catálogo (solo para los tipos que lo requieren):
+${especificas || "(ninguna)"}
 ---
 `;
       }
