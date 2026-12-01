@@ -910,6 +910,9 @@
       producto_codigo: "",
       producto_nombre: "",
       plantillas_propuestas: [],
+      linea: "",
+      lead_gid: "",
+      lead_nombre: "",
       mandato_operativo: {},
       solicitante: {},
       referencias: {},
@@ -1175,6 +1178,7 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       payload = {
         solicitud_id: "", task_gid: "", asana_task_url: "", cliente_oficial: "", plantilla_codigo: "",
         producto_codigo: "", producto_nombre: "", plantillas_propuestas: [],
+        linea: "", lead_gid: "", lead_nombre: "",
         mandato_operativo: {}, solicitante: payload.solicitante || {}, referencias: {},
         estado_encuadre: "en_definicion", bloqueadores: [], plan_agente: []
       };
@@ -1271,7 +1275,7 @@ if (esEncargoInterno) {
       const tieneCliente = payload.cliente_oficial && payload.cliente_oficial !== '--' && payload.cliente_oficial.trim() !== '';
       const estaListoPorModelo = payload.estado_encuadre === 'listo_para_ejecutar';
       const sinBloqueadores = !payload.bloqueadores || payload.bloqueadores.length === 0;
-      const tareasCompletas = (payload.plan_agente && payload.plan_agente.length > 0 && payload.plan_agente.every(t => t.parametros_completos !== false)) || Boolean(payload.producto_codigo);
+      const tareasCompletas = (payload.plan_agente && payload.plan_agente.length > 0 && payload.plan_agente.every(t => t.parametros_completos !== false)) || Boolean(payload.producto_codigo) || payload.linea === 'propuesta';
 
       const listoParaDespachar = tieneCliente && estaListoPorModelo && sinBloqueadores && tareasCompletas;
 
@@ -1300,7 +1304,18 @@ if (esEncargoInterno) {
       const divPipe = document.getElementById('uiPipeline');
       const escUI = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const entregables = Array.isArray(payload.plantillas_propuestas) ? payload.plantillas_propuestas : [];
-      if (payload.producto_codigo && entregables.length > 0) {
+      if (payload.linea === 'propuesta') {
+        divPipe.innerHTML = `
+          <div class="task-row">
+            <div>
+              <strong style="font-size: 13px; color: var(--xt-texto); display: block;">Propuesta comercial</strong>
+              <span style="font-size: 11.5px; color: var(--xt-texto-muted);">${payload.lead_gid ? 'Oportunidad: ' + escUI(payload.lead_nombre || payload.lead_gid) : 'Sin oportunidad asociada todavía'}</span>
+            </div>
+            <span class="insignia insignia-verde">TaloX-Com</span>
+          </div>
+          <div style="font-size: 11.5px; color: var(--xt-texto-muted); padding-top: 10px;">En el siguiente paso confirmas el encuadre, el tipo de propuesta y el presupuesto.</div>`;
+        document.getElementById('uiCount').innerText = "Propuesta comercial";
+      } else if (payload.producto_codigo && entregables.length > 0) {
         divPipe.innerHTML = entregables.map((e, idx) => `
           <div class="task-row">
             <div>
@@ -1469,6 +1484,12 @@ if (esEncargoInterno) {
             if (parsedState.plan_agente) payload.plan_agente = parsedState.plan_agente;
             if (parsedState.producto_codigo) payload.producto_codigo = parsedState.producto_codigo;
             if (parsedState.producto_nombre) payload.producto_nombre = parsedState.producto_nombre;
+            if (parsedState.linea) payload.linea = parsedState.linea;
+            if (payload.linea === 'propuesta') {
+              if ('lead_gid' in parsedState) payload.lead_gid = parsedState.lead_gid ? String(parsedState.lead_gid) : '';
+              if ('lead_nombre' in parsedState) payload.lead_nombre = parsedState.lead_nombre || '';
+              payload.plantillas_propuestas = [];
+            }
             if (Array.isArray(parsedState.plantillas_propuestas)) payload.plantillas_propuestas = parsedState.plantillas_propuestas.map(e => (typeof e === 'string' ? { codigo: e, nombre: e } : e)).filter(e => e && e.codigo);
 
             if (!payload.mandato_operativo) payload.mandato_operativo = {};
@@ -1524,6 +1545,39 @@ if (esEncargoInterno) {
 
       btn.disabled = true;
       btn.innerText = "Despachando...";
+
+      // Camino propuesta comercial (línea TaloX-Com): se crea la propuesta y el consultor la encuadra en el HITL-C
+      if (!esArquitecto && payload.linea === 'propuesta') {
+        try {
+          const base = url.replace(/\/webhook(-test)?\/[^\/?#]+.*$/, '/webhook$1');
+          const sol = payload.solicitante || {};
+          const prodProp = String(payload.producto_codigo || '');
+          const cuerpo = {
+            cliente: clienteActual,
+            lead_gid: payload.lead_gid || null,
+            producto_codigo: prodProp.indexOf('propuesta_') === 0 ? prodProp : null,
+            titulo: (payload.lead_nombre || ('Propuesta ' + clienteActual)).slice(0, 160),
+            solicitante_nombre: sol.nombre || null,
+            solicitante_email: sol.email || null
+          };
+          const resp = await fetch(base + '/com-propuesta-nueva', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+          const d = await resp.json().catch(() => ({}));
+          if (!resp.ok || !d.ok || !esUrlHttps(d.url)) throw new Error((d && d.error) || ('HTTP ' + resp.status));
+          const msgProp = `📄 **Propuesta creada para ${escHtml(clienteActual)}**${payload.lead_nombre ? ' · ' + escHtml(payload.lead_nombre) : ''}.
+
+Confirma el encuadre, el tipo de propuesta y el presupuesto:
+
+${enlaceHtml(d.url, 'Abrir encuadre de la propuesta (HITL-C)')}`;
+          appendMessage(msgProp, false);
+          conversationHistory.push({ role: "assistant", content: msgProp });
+          saveSessionState();
+        } catch (err) {
+          appendMessage(`⚠️ Error al crear la propuesta: ${err.message}`, false);
+        }
+        btn.innerText = "Aprobar y Despachar a n8n";
+        btn.disabled = false;
+        return;
+      }
 
       // Camino por producto: se crea el pedido y el consultor lo valida en el HITL 0 (quitar/agregar/reordenar entregables)
       if (!esArquitecto && payload.producto_codigo) {
