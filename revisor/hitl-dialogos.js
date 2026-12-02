@@ -93,6 +93,10 @@
     var c = limpio(t);
     if (EXACTO.hasOwnProperty(c)) return EXACTO[c];
     for (var i = 0; i < PREFIJO.length; i++) if (c.indexOf(PREFIJO[i][0]) === 0) return PREFIJO[i][1] + c.slice(PREFIJO[i][0].length);
+    // Identificadores internos de n8n (16 letras/números): no le dicen nada al consultor
+    var e = /^(\d+)\. [A-Za-z0-9]{16}$/.exec(c);
+    if (e) return 'Paso ' + e[1];
+    if (/^[A-Za-z0-9]{16}$/.test(c)) return 'asignado';
     var m = /^Error en el envío: (.*)$/.exec(c);
     if (m) return TX.error('enviar tu respuesta', m[1]);
     return t;
