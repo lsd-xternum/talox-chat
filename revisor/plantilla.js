@@ -24,6 +24,16 @@
   function dlgConfirmar(m, o) { return window.TaloXDialogo ? window.TaloXDialogo.confirmar(m, o) : Promise.resolve(confirm(m)); }
   function dlgTexto(m, o) { return window.TaloXDialogo ? window.TaloXDialogo.pedirTexto(m, o) : Promise.resolve(prompt(m)); }
   function quien() { var v = $('validadoPor'); return v ? v.value.trim() : ''; }
+  var TX = window.TaloXTextos || { marca: '<b>XTERNUM</b>', etiquetaNombre: 'Tu nombre', pedirNombre: '¿Quién lo hace? Escribe tu nombre.', nombre: function () { return ''; }, guardarNombre: function () {}, error: function (a, d) { return 'No se pudo ' + a + ': ' + d; } };
+  // Si todavía no hay nombre, se pide en un diálogo (en vez de mandar al consultor a buscar el campo al pie de la página)
+  function asegurarNombre() {
+    if (quien()) return Promise.resolve(quien());
+    return dlgTexto(TX.pedirNombre, { etiqueta: TX.etiquetaNombre, si: 'Continuar' }).then(function (n) {
+      if (!n) return '';
+      $('validadoPor').value = n; TX.guardarNombre(n);
+      return n;
+    });
+  }
 
   // ---- acceso a campos por ruta: "c:2" campo fijo; "b:1" bloque; "b:1:3" campo del bloque 1
   function obtener(ruta) {
@@ -46,7 +56,7 @@
   }
 
   function sugeridoHtml(c) {
-    return (c.validacion && c.validacion.estado) === 'sugerido' ? '<span class="id sugerido" title="TaloX propuso estos valores a partir de la pauta del documento; revísalos antes de validar.">sugerido por TaloX</span>' : '';
+    return (c.validacion && c.validacion.estado) === 'sugerido' ? '<span class="id sugerido" title="TaloX propuso estos valores leyendo el documento; revísalos antes de validar.">sugerido por TaloX</span>' : '';
   }
   function pendienteGlobal(k) { var o = C[k]; return !!(o && o.origen === 'sugerida'); }
   function globalesPendientes() { return ['perfil_flujo', 'objetivo_palabras', 'criterios_auditoria'].filter(pendienteGlobal); }
@@ -56,7 +66,7 @@
     var ids = idsDeAmbito(ruta).filter(function (i) { return i !== c.id; });
     ['*'].concat(ids).forEach(function (i) {
       var on = (c.depende_de || []).indexOf(i) >= 0;
-      h += '<label><input type="checkbox" data-ruta="' + ruta + '" data-dep="' + esc(i) + '"' + (on ? ' checked' : '') + '> ' + (i === '*' ? 'todos los demás' : esc(i)) + '</label>';
+      h += '<label><input type="checkbox" data-ruta="' + ruta + '" data-dep="' + esc(i) + '"' + (on ? ' checked' : '') + '> ' + (i === '*' ? 'todos los demás campos' : esc(i)) + '</label>';
     });
     return h + '</div>';
   }
@@ -87,24 +97,24 @@
     h += '</div><div>' + validadoHtml(ruta, c) + '</div></div>';
     h += '<div class="campo-cuerpo">';
     h += '<div class="ancla">' + esc(c.ancla || '') + '</div>';
-    h += '<div class="cmp"><label class="t">Instrucción metodológica</label>' + ayuda('Es la consigna que recibe TaloX para redactar este campo. Escríbela como se la darías a un colega: qué debe incluir, con qué enfoque y qué evitar. Si el documento ya traía una pauta, aparece aquí; puedes ajustarla.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(c.instruccion || '') + '</textarea></div>';
+    h += '<div class="cmp"><label class="t">Instrucción para TaloX</label>' + ayuda('Qué debe escribir TaloX en este campo. Explícaselo como a un colega: qué incluir, con qué enfoque y qué evitar. Si el documento ya traía una instrucción, aparece aquí; puedes ajustarla.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(c.instruccion || '') + '</textarea></div>';
     h += '<div class="fila">';
     var ov = etiquetaVoc('origen', c.origen);
     if (!ov || origenAbierto[ruta]) {
       h += '<div class="cmp"><label class="t">Origen de la información</label>' + ayuda(descVoc('origen')) + '<select data-ruta="' + ruta + '" data-k="origen">' + opciones(mapaVoc('origen'), c.origen) + '</select></div>';
     } else {
-      h += '<div class="cmp"><label class="t">Origen de la información</label><div><b>' + esc(ov.etiqueta) + '</b> <button type="button" class="mini" data-corregir-origen="' + ruta + '">Corregir</button></div>' + ayuda(esc(ov.descripcion || '') + ' Lo propone TaloX a partir del documento; corrígelo solo si no corresponde.') + '</div>';
+      h += '<div class="cmp"><label class="t">Origen de la información</label><div><b>' + esc(ov.etiqueta) + '</b> <button type="button" class="mini" data-corregir-origen="' + ruta + '">Corregir</button></div>' + ayuda(esc(ov.descripcion || '') + ' Lo propuso TaloX leyendo el documento; corrígelo solo si no corresponde.') + '</div>';
     }
     h += '<div class="cmp"><label class="t">Formato</label>' + ayuda(descVoc('formato')) + '<select data-ruta="' + ruta + '" data-k="formato">' + opciones(mapaVoc('formato'), c.formato) + '</select></div>';
     h += '<div class="cmp"><label class="t">Extensión esperada (palabras)</label>' + ayuda('Cuántas palabras debería tener este campo, aproximadamente. Vacío: TaloX lo reparte según la extensión total del entregable.') + '<input type="number" min="0" data-ruta="' + ruta + '" data-k="extension" value="' + esc(ext) + '"></div>';
-    h += '<div class="cmp"><label class="chk" title="Si está marcado, el entregable no se considera completo sin este campo."><input type="checkbox" data-ruta="' + ruta + '" data-k="obligatorio"' + (c.obligatorio ? ' checked' : '') + '> Obligatorio</label><br><label class="chk" title="Marca si TaloX debe buscar información en fuentes externas (web) para redactar este campo."><input type="checkbox" data-ruta="' + ruta + '" data-k="investigar"' + (c.investigar ? ' checked' : '') + '> Requiere investigación externa</label></div>';
+    h += '<div class="cmp"><label class="chk"><input type="checkbox" data-ruta="' + ruta + '" data-k="obligatorio"' + (c.obligatorio ? ' checked' : '') + '> Obligatorio</label>' + ayuda('Si falta, el documento no se considera completo.') + '<label class="chk"><input type="checkbox" data-ruta="' + ruta + '" data-k="investigar"' + (c.investigar ? ' checked' : '') + '> Requiere investigación externa</label>' + ayuda('El origen dice de dónde sale la información; esta casilla indica que, además, TaloX debe buscarla en la web. Cada búsqueda tiene un costo: márcala solo si hace falta.') + '</div>';
     h += '</div>';
-    h += '<div class="cmp"><label class="t">Se arma a partir de</label><div class="hint" style="margin:2px 0 6px;">Solo aplica si este campo se escribe resumiendo o combinando otros (ej: un resumen ejecutivo o un listado de fuentes). Marca de cuáles: TaloX redactará primero esos campos y luego armará este con lo ya escrito. Si el campo se redacta por sí solo, déjalo vacío.</div>' + chips(ruta, c) + '</div>';
+    h += '<div class="cmp"><label class="t">Se completa con otros campos</label><div class="hint" style="margin:2px 0 6px;">Úsalo solo si este campo resume o combina otros (por ejemplo, un resumen ejecutivo): marca de cuáles. TaloX escribe primero esos campos y después este. Si el campo se redacta por sí solo, no marques nada.</div>' + chips(ruta, c) + '</div>';
     h += '<div class="fila">';
-    h += '<div class="cmp"><label class="t">Metodología XTERNUM a consultar</label>' + ayuda('Nombre del modelo o método de XTERNUM que TaloX debe consultar para este campo.') + '<input type="text" data-ruta="' + ruta + '" data-k="conocimiento.metodologia" value="' + esc(con.metodologia || '') + '" placeholder="ej: PEST"></div>';
-    h += '<div class="cmp" style="grid-column: span 2;"><label class="t">Qué buscar en el conocimiento</label>' + ayuda('Qué parte de esa metodología le sirve a este campo (opcional).') + '<input type="text" data-ruta="' + ruta + '" data-k="conocimiento.consulta" value="' + esc(con.consulta || '') + '" placeholder="ej: variables determinantes y escalas"></div>';
+    h += '<div class="cmp"><label class="t">Metodología de ' + TX.marca + ' a consultar</label>' + ayuda('Nombre del modelo o método de ' + TX.marca + ' que TaloX debe consultar para este campo. Escríbelo como se lo conoce en el equipo.') + '<input type="text" data-ruta="' + ruta + '" data-k="conocimiento.metodologia" value="' + esc(con.metodologia || '') + '" placeholder="ej: PEST"></div>';
+    h += '<div class="cmp" style="grid-column: span 2;"><label class="t">Qué parte de la metodología usar</label>' + ayuda('Qué parte de esa metodología le sirve a este campo (opcional).') + '<input type="text" data-ruta="' + ruta + '" data-k="conocimiento.consulta" value="' + esc(con.consulta || '') + '" placeholder="ej: variables determinantes y escalas"></div>';
     h += '</div>';
-    h += '<div class="cmp"><label class="t">Criterios de auditoría que aplican a este campo</label>' + ayuda('Con qué principios de calidad revisará el auditor este campo. Pasa el cursor sobre cada uno para ver su definición.') + criteriosChips(ruta, c) + '</div>';
+    h += '<div class="cmp"><label class="t">Criterios de auditoría que aplican a este campo</label>' + ayuda('Con qué principios de calidad revisa el auditor este campo. Qué significa cada uno se explica en «Datos generales»; en el ordenador también puedes pasar el cursor sobre cada uno.') + criteriosChips(ruta, c) + '</div>';
     h += '</div></div>';
     return h;
   }
@@ -116,40 +126,54 @@
     h += '<div class="campo-cab"><div><span class="etq">Tabla: ' + esc(t.etiqueta || t.id) + '</span><span class="id">' + esc(t.id) + '</span>' + sugeridoHtml(t) + '</div><div>' + validadoHtml(ruta, t) + '</div></div>';
     h += '<div class="campo-cuerpo"><div class="ancla">' + esc(t.ancla || '') + '</div>';
     h += '<div class="cmp"><label class="t">Columnas</label><div class="hint">' + (cols || '(sin columnas detectadas)') + '</div></div>';
-    h += '<div class="cmp"><label class="t">Instrucción de la tabla</label>' + ayuda('Consigna que recibe TaloX para completar esta tabla: qué filas incluir, qué debe ir en cada columna y qué evitar.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(t.instruccion || '') + '</textarea></div>';
-    h += '<div class="cmp"><label class="chk"><input type="checkbox" data-ruta="' + ruta + '" data-k="obligatorio"' + (t.obligatorio ? ' checked' : '') + '> Obligatoria</label></div>';
+    h += '<div class="cmp"><label class="t">Instrucción para TaloX</label>' + ayuda('Cómo completar esta tabla: qué filas incluir, qué debe ir en cada columna y qué evitar.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(t.instruccion || '') + '</textarea></div>';
+    h += '<div class="cmp"><label class="chk"><input type="checkbox" data-ruta="' + ruta + '" data-k="obligatorio"' + (t.obligatorio ? ' checked' : '') + '> Obligatoria</label>' + ayuda('Si falta, el documento no se considera completo.') + '</div>';
     return h + '</div></div>';
   }
 
   function avisoGlobalHtml() {
     var p = globalesPendientes();
     if (!p.length) return '';
-    return '<div class="aviso-caja"><h4>TaloX propuso estos datos generales</h4><p style="margin:0 0 8px;font-size:13.5px;">Revísalos (puedes cambiarlos) y confírmalos para poder aprobar la plantilla.</p><button type="button" class="boton-iterar" id="confirmarGlobales">✓ Confirmar datos generales propuestos por TaloX</button></div>';
+    return '<div class="aviso-caja"><h4>TaloX propuso estos datos generales</h4><p style="margin:0 0 8px;font-size:13.5px;">Revísalos, cámbialos si hace falta y confírmalos: sin esta confirmación no se puede aprobar la plantilla.</p><button type="button" class="boton-iterar" id="confirmarGlobales">✓ Confirmar los datos generales</button></div>';
   }
 
   function globalHtml() {
     var pf = C.perfil_flujo || {};
     var h = avisoGlobalHtml() + '<div class="global-grid">';
     var PERFILES = mapaVoc('perfil_flujo');
-    h += '<div class="cmp"><label class="t">' + esc(pf.pregunta || '¿De dónde sale la información de este entregable?') + '</label>' + ayuda('Define cómo se produce el entregable completo. Es la decisión más importante de la plantilla: determina si TaloX investiga fuera, trabaja con lo que aportan ustedes o solo ordena un material existente.') + '<select data-g="perfil_flujo.valor">' + opciones(PERFILES, pf.valor || '') + '</select></div>';
+    h += '<div class="cmp"><label class="t">' + esc(pf.pregunta || '¿De dónde sale la información de este entregable?') + '</label>' + ayuda('Es la decisión más importante de la plantilla: define cómo trabaja TaloX en todo el documento. ' + descVoc('perfil_flujo')) + '<select data-g="perfil_flujo.valor">' + opciones(PERFILES, pf.valor || '') + '</select></div>';
     h += '<div class="cmp"><label class="t">Extensión del texto que redacta TaloX (palabras)</label>' + ayuda('Cuántas palabras en total debería escribir TaloX, sumando solo los campos de texto que redacta. No incluye lo que ya viene como dato (nombre, fecha, opciones, precios) ni el texto fijo de la plantilla, así que el documento final será más largo. TaloX reparte este total entre los campos de texto.') + '<input type="number" min="0" data-g="objetivo_palabras.valor" value="' + esc(C.objetivo_palabras && C.objetivo_palabras.valor != null ? C.objetivo_palabras.valor : '') + '"></div>';
     h += '</div>';
-    h += '<div class="cmp" style="margin-top:14px;"><label class="t">Criterios de auditoría del entregable</label>' + ayuda('Principios de calidad con que se revisa el documento completo. Marca “no negociable” los que, si no se cumplen, impiden aprobarlo.');
+    h += '<div class="cmp" style="margin-top:14px;"><label class="t">Criterios de auditoría del entregable</label>' + ayuda('Principios de calidad con que el auditor revisa el documento completo. Marca «no negociable» los que el documento debe cumplir sí o sí: si no los cumple, la auditoría no lo da por bueno.');
     D.estandares.forEach(function (e, i) {
       var ap = (C.criterios_auditoria.aplican || []).filter(function (a) { return a.codigo === e.codigo; })[0];
       h += '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:4px 0;"><label class="chk" title="' + esc(e.definicion) + '"><input type="checkbox" data-gcrit="' + esc(e.codigo) + '"' + (ap ? ' checked' : '') + '> ' + esc(e.principio) + '</label>';
-      h += '<label class="chk"><input type="checkbox" data-gnn="' + esc(e.codigo) + '"' + (ap && ap.no_negociable ? ' checked' : '') + '> no negociable</label></div>';
+      h += '<label class="chk"><input type="checkbox" data-gnn="' + esc(e.codigo) + '"' + (ap && ap.no_negociable ? ' checked' : '') + '> no negociable</label><div class="hint" style="flex-basis:100%;margin:-2px 0 6px 24px;">' + esc(e.definicion || '') + '</div></div>';
     });
     h += '</div>';
     return h;
   }
 
+  function idsTodos() {
+    var l = [];
+    C.campos.forEach(function (c) { l.push(c.id); });
+    (C.bloques || []).forEach(function (b) { (b.campos || []).forEach(function (c) { l.push(c.id); }); });
+    return l;
+  }
+  function chipsRegla(i, r) {
+    var ids = idsTodos();
+    (r.campos || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+    var h = '<div class="chips">';
+    ids.forEach(function (id) { h += '<label><input type="checkbox" data-regla="' + i + '" data-rcampo="' + esc(id) + '"' + ((r.campos || []).indexOf(id) >= 0 ? ' checked' : '') + '> ' + esc(id) + '</label>'; });
+    return h + '</div>';
+  }
+
   function reglasHtml() {
     var h = '<div class="reglas">';
     (C.reglas_coherencia || []).forEach(function (r, i) {
-      h += '<div class="regla"><div class="cmp"><label class="t">Regla de coherencia entre campos</label>' + ayuda('Una condición que debe cumplirse entre varios campos a la vez. Ej: «PEST y Porter deben ser complementarios, no redundantes».') + '<textarea data-regla="' + i + '" data-rk="regla">' + esc(r.regla || '') + '</textarea></div>';
-      h += '<div class="fila"><div class="cmp"><label class="t">Cómo se verifica</label>' + ayuda('Cómo comprobará el auditor que se cumple.') + '<input type="text" data-regla="' + i + '" data-rk="validacion" value="' + esc(r.validacion || '') + '"></div>';
-      h += '<div class="cmp"><label class="t">Campos involucrados</label>' + ayuda('Códigos de los campos que intervienen, separados por coma (se ven en gris junto al nombre de cada campo).') + '<input type="text" data-regla="' + i + '" data-rk="campos" value="' + esc((r.campos || []).join(', ')) + '"></div>';
+      h += '<div class="regla"><div class="cmp"><label class="t">Regla de coherencia entre campos</label>' + ayuda('Una condición que debe cumplirse entre varios campos a la vez. Ejemplo: «El nombre del cliente en el texto debe ser idéntico al de la portada».') + '<textarea data-regla="' + i + '" data-rk="regla">' + esc(r.regla || '') + '</textarea></div>';
+      h += '<div class="fila"><div class="cmp"><label class="t">Cómo se verifica</label>' + ayuda('Qué comprobará el auditor, en una frase concreta. Ejemplo: «Comparar ambos valores y verificar que coincidan literalmente».') + '<input type="text" data-regla="' + i + '" data-rk="validacion" value="' + esc(r.validacion || '') + '"></div>';
+      h += '<div class="cmp"><label class="t">Campos involucrados</label>' + ayuda('Marca los campos entre los que debe cumplirse la regla.') + chipsRegla(i, r) + '</div>';
       h += '<div><button type="button" class="mini" data-quitar-regla="' + i + '">Quitar regla</button></div></div></div>';
     });
     h += '</div><p><button type="button" class="boton-iterar" id="agregarRegla">+ Agregar regla</button></p>';
@@ -163,8 +187,8 @@
     var hb = '';
     C.bloques.forEach(function (b, bi) {
       var validado = (b.validacion && b.validacion.estado) === 'validado';
-      hb += '<div class="bloque-card"><div class="campo-cab" style="margin:0 -16px;"><div><span class="etq">Bloque dinámico: ' + esc(b.etiqueta || b.id) + '</span>' + (b.padre ? '<span class="id">dentro de ' + esc(b.padre) + '</span>' : '') + (b.multiplicidad ? '<span class="id">repeticiones ' + esc(b.multiplicidad) + '</span>' : '') + '<span class="id">' + esc(b.ancla_apertura || '') + ' … ' + esc(b.ancla_cierre || '') + '</span></div><div>' + validadoHtml('b:' + bi, b) + '</div></div>';
-      hb += '<div class="cmp" style="margin-top:12px;"><label class="t">Instrucción del bloque</label><textarea data-ruta="b:' + bi + '" data-k="instruccion">' + esc(b.instruccion || '') + '</textarea></div>';
+      hb += '<div class="bloque-card"><div class="campo-cab" style="margin:0 -16px;"><div><span class="etq">Bloque que se repite: ' + esc(b.etiqueta || b.id) + '</span>' + (b.padre ? '<span class="id">dentro de ' + esc(b.padre) + '</span>' : '') + (b.multiplicidad ? '<span class="id">repeticiones ' + esc(b.multiplicidad) + '</span>' : '') + '<span class="id">' + esc(b.ancla_apertura || '') + ' … ' + esc(b.ancla_cierre || '') + '</span></div><div>' + validadoHtml('b:' + bi, b) + '</div></div>';
+      hb += '<div class="cmp" style="margin-top:12px;"><label class="t">Instrucción para TaloX</label>' + ayuda('Cuándo y cuántas veces se repite este bloque, y qué debe llevar cada repetición.') + '<textarea data-ruta="b:' + bi + '" data-k="instruccion">' + esc(b.instruccion || '') + '</textarea></div>';
       (b.campos || []).forEach(function (c, ci) { hb += campoHtml('b:' + bi + ':' + ci, c, true); });
       hb += '</div>';
     });
@@ -179,9 +203,9 @@
   function avisosEditor() {
     var a = [];
     var sg = C.plantilla && C.plantilla.sugerencia;
-    if (sg && sg.estado && sg.estado !== 'ok') a.push('La sugerencia automática de TaloX quedó ' + esc(sg.estado) + (sg.motivo ? ' (' + esc(sg.motivo) + ')' : '') + ': lo que falta aparece sin definir.');
+    if (sg && sg.estado && sg.estado !== 'ok') a.push('La propuesta automática de TaloX no se completó (' + esc(sg.estado) + (sg.motivo ? ': ' + esc(sg.motivo) : '') + '). Lo que falta aparece sin definir.');
     var pend = todos().filter(function (x) { return x.o.validacion && x.o.validacion.estado === 'sugerido'; }).length;
-    if (pend) a.push(pend + ' elemento(s) fueron sugeridos por TaloX y esperan tu revisión. Usa “Mostrar solo lo pendiente” para ir directo a ellos.');
+    if (pend) a.push(pend + (pend === 1 ? ' campo, bloque o tabla espera' : ' campos, bloques o tablas esperan') + ' tu revisión: TaloX los propuso y todavía no están validados. Marca «Mostrar solo lo pendiente de validar» para ir directo a ellos.');
     var el = $('avisosEditor');
     if (el) el.innerHTML = a.length ? '<div class="aviso-caja">' + a.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>' : '';
   }
@@ -210,15 +234,15 @@
   function actualizarProgreso() {
     var e = estado();
     var p = $('progreso');
-    var txt = e.validados + ' de ' + e.total + ' elementos validados';
-    if (!e.perfil) txt += ' · falta el perfil de flujo';
-    if (e.globales) txt += ' · faltan confirmar datos generales';
-    if (e.faltaDef) txt += ' · ' + e.faltaDef + ' sin origen o formato';
+    var txt = e.validados + ' de ' + e.total + ' campos, bloques y tablas validados';
+    if (!e.perfil) txt += ' · falta elegir de dónde sale la información (datos generales)';
+    if (e.globales) txt += ' · falta confirmar los datos generales';
+    if (e.faltaDef) txt += ' · ' + e.faltaDef + (e.faltaDef === 1 ? ' campo sin origen o formato' : ' campos sin origen o formato');
     if (e.alta.length) txt += ' · en el alta falta: ' + e.alta.join(', ');
     p.textContent = txt;
     p.className = 'progreso' + (e.listo ? ' ok' : '');
     var b = $('btnAprobar');
-    if (b) { b.disabled = !e.listo; b.title = e.listo ? '' : 'Valida todos los elementos, define origen, formato y perfil de flujo, confirma los datos generales propuestos y completa el alta del entregable (producto, especialista, área y descripción)'; }
+    if (b) { b.disabled = !e.listo; b.title = e.listo ? '' : 'Para aprobar: valida todos los campos, bloques y tablas; elige de dónde sale la información; confirma los datos generales; y completa el alta (producto, especialista, área y descripción).'; }
   }
   function invalidar(o) {
     if (o.validacion && o.validacion.estado === 'validado') { o.validacion = { estado: 'editado', validado_por: null, validado_el: null }; return true; }
@@ -242,7 +266,15 @@
       var o = obtener(ruta);
       if (t.hasAttribute('data-validar')) {
         if (t.checked) {
-          if (!quien()) { dlgAviso('Escribe tu nombre en el pie de la página antes de validar.'); t.checked = false; return; }
+          if (!quien()) {
+            t.checked = false;
+            asegurarNombre().then(function (n) {
+              if (!n) return;
+              o.validacion = { estado: 'validado', validado_por: n, validado_el: hoy() };
+              refrescarTarjeta(ruta); actualizarProgreso();
+            });
+            return;
+          }
           o.validacion = { estado: 'validado', validado_por: quien(), validado_el: hoy() };
         } else {
           o.validacion = { estado: 'editado', validado_por: null, validado_el: null };
@@ -295,7 +327,11 @@
     }
     if (t.hasAttribute('data-regla')) {
       var r = C.reglas_coherencia[+t.getAttribute('data-regla')]; var rk = t.getAttribute('data-rk');
-      r[rk] = rk === 'campos' ? t.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : t.value;
+      if (t.hasAttribute('data-rcampo')) {
+        var idc = t.getAttribute('data-rcampo'); var lst = (r.campos || []).filter(function (x) { return x !== idc; });
+        if (t.checked) lst.push(idc); r.campos = lst; return;
+      }
+      r[rk] = t.value;
     }
   }
   function alClick(ev) {
@@ -329,39 +365,40 @@
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { if (!res.ok || j.ok === false) throw new Error(j.mensaje || 'Error del servidor'); return j; }); });
   }
   function guardar() {
-    if (!quien()) { dlgAviso('Escribe tu nombre en el pie de la página.'); return Promise.reject(new Error('sin nombre')); }
-    return llamar('guardar-contrato', { file_id: D.file_id, contrato: C, validado_por: quien(), cargado_el: D.actualizado_el || null })
-      .then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; return j; });
+    return asegurarNombre().then(function (n) {
+      if (!n) throw new Error('sin nombre');
+      return llamar('guardar-contrato', { file_id: D.file_id, contrato: C, validado_por: n, cargado_el: D.actualizado_el || null });
+    }).then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; return j; });
   }
 
   window.guardarContrato = function () {
     bloquear('Guardando contrato...');
-    guardar().then(function (j) { desbloquear(); $('estadoAccion').textContent = 'Guardado (' + j.contrato_estado + ')'; })
-      .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso('No se pudo guardar: ' + e.message); });
+    guardar().then(function (j) { desbloquear(); $('estadoAccion').textContent = j.contrato_estado === 'validado' ? 'Guardado: el contrato está completo y validado.' : 'Guardado. Todavía quedan puntos por validar.'; })
+      .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('guardar el contrato', e.message)); });
   };
   window.enviarAprobacion = function () {
-    bloquear('Guardando y aprobando...');
+    bloquear('Guardando y aprobando la plantilla...');
     guardar().then(function () { return window.AltaEntregable.guardar(quien()); })
       .then(function () { return llamar('aprobar-plantilla', { file_id: D.file_id, por: quien() }); })
-      .then(function () { confirmar('¡Plantilla Aprobada!', 'El contrato quedó validado, el alta del entregable guardada y la plantilla disponible en el catálogo de TaloX.', true); })
-      .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso('No se pudo aprobar: ' + e.message); });
+      .then(function () { confirmar('¡Plantilla aprobada!', 'Ya está en el catálogo de TaloX: se puede ofrecer en los pedidos de sus productos.', true); })
+      .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('aprobar la plantilla', e.message)); });
   };
   window.iniciarRechazo = function () {
-    dlgTexto('Indica el motivo del rechazo para que quede registrado con las observaciones.', { etiqueta: 'Motivo del rechazo', si: 'Rechazar plantilla' }).then(function (m) {
+    dlgTexto('Cuenta por qué rechazas esta plantilla y qué habría que corregir. El motivo queda registrado.', { etiqueta: 'Motivo del rechazo', si: 'Rechazar plantilla' }).then(function (m) {
       if (!m) return;
       bloquear('Registrando rechazo...');
       return llamar('rechazar-plantilla', { file_id: D.file_id, motivo: m })
-        .then(function () { confirmar('Plantilla Rechazada', 'Se registró el rechazo con las observaciones para su corrección.', false); })
-        .catch(function (e) { dlgAviso('Error: ' + e.message); desbloquear(); });
+        .then(function () { confirmar('Plantilla rechazada', 'El motivo quedó registrado para quien corrija la plantilla.', false); })
+        .catch(function (e) { dlgAviso(TX.error('rechazar la plantilla', e.message)); desbloquear(); });
     });
   };
   window.solicitarReauditoria = function () {
-    dlgConfirmar('TaloX va a leer de nuevo el documento en Drive y a procesarlo otra vez: conserva lo que ya validaste y no cambió, y propone lo nuevo. Los cambios que no guardaste en esta página se pierden. ¿Continuar?', { si: 'Procesar de nuevo' }).then(function (ok) {
+    dlgConfirmar('TaloX va a volver a leer el documento de Drive: conserva lo que ya validaste y no cambió, y propone lo nuevo. Se pierden los cambios de esta página que no hayas guardado. ¿Continuar?', { si: 'Procesar de nuevo' }).then(function (ok) {
       if (!ok) return;
-      bloquear('TaloX está procesando de nuevo el documento (puede tardar un minuto)...');
+      bloquear('TaloX está leyendo el documento de nuevo (puede tardar un minuto)...');
       return llamar('reauditar-plantilla', { file_id: D.file_id })
         .then(function () { location.reload(); })
-        .catch(function (e) { dlgAviso('No se pudo procesar de nuevo el documento: ' + e.message); desbloquear(); });
+        .catch(function (e) { dlgAviso(TX.error('procesar de nuevo el documento', e.message)); desbloquear(); });
     });
   };
 
@@ -371,7 +408,19 @@
   document.addEventListener('change', alCambiar);
   document.addEventListener('click', alClick);
   document.addEventListener('alta-cambio', actualizarProgreso);
-  try { var g = localStorage.getItem('talox_revisor'); if (g) $('validadoPor').value = g; } catch (e) {}
-  $('validadoPor').addEventListener('input', function () { try { localStorage.setItem('talox_revisor', this.value); } catch (e) {} });
+  var guardadoNombre = TX.nombre(); if (guardadoNombre) $('validadoPor').value = guardadoNombre;
+  $('validadoPor').addEventListener('input', function () { TX.guardarNombre(this.value); });
+  (function intro() {
+    var cuerpo = document.querySelector('#contenido .cuerpo');
+    if (!cuerpo) return;
+    cuerpo.insertAdjacentHTML('afterbegin',
+      '<div class="aviso-caja limpio"><h4>Cómo revisar esta plantilla</h4>' +
+      '<p style="margin:0 0 8px;font-size:13.5px;">El <b>contrato</b> es la ficha que le explica a TaloX cómo completar cada campo del documento: de dónde sale la información, cómo se escribe y cómo se audita. Tu tarea es revisarlo y, si está bien, aprobar la plantilla para que TaloX pueda usarla.</p>' +
+      '<ol style="margin:0;padding-left:20px;font-size:13.5px;line-height:1.6;">' +
+      '<li>Mira el diagnóstico: si hay campos mal escritos, corrígelos en Google Docs y pide a TaloX que procese el documento de nuevo.</li>' +
+      '<li>Completa el alta: a qué producto pertenece la plantilla, qué especialista la produce y con qué datos se ofrece.</li>' +
+      '<li>Revisa los datos generales y cada campo, bloque o tabla, y márcalos como Validado.</li>' +
+      '<li>Pulsa «Aprobar plantilla». Si todavía no escribiste tu nombre al pie, TaloX te lo pide.</li></ol></div>');
+  })();
   render();
 })();

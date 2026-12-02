@@ -36,7 +36,7 @@
     } else {
       var aviso = document.createElement('div');
       aviso.className = 'sin-sugeridos';
-      aviso.textContent = 'TaloX no sugirió ningún archivo como insumo. Puedes buscar y marcar manualmente en "Otros archivos del cliente".';
+      aviso.textContent = 'TaloX no sugirió ningún archivo como insumo. Puedes buscar y marcar los que quieras en «Otros archivos del cliente».';
       grid.parentNode.insertBefore(aviso, grid);
     }
 

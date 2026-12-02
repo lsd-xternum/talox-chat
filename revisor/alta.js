@@ -6,7 +6,7 @@
   var cont = document.getElementById('contAlta');
   if (!cont) return;
   if (!AL || AL.ok === false) {
-    cont.innerHTML = '<div class="aviso-caja"><div>No se pudieron leer los datos de alta de esta plantilla. Recarga la página; si sigue igual, avisa al equipo de TaloX.</div></div>';
+    cont.innerHTML = '<div class="aviso-caja"><div>No se pudieron leer los datos del alta de esta plantilla. Recarga la página; si sigue igual, avisa al equipo de TaloX.</div></div>';
     window.AltaEntregable = { faltan: function () { return ['datos de alta']; }, guardar: function () { return Promise.reject(new Error('Sin datos de alta')); } };
     return;
   }
@@ -17,6 +17,7 @@
   var URL_ESP = 'https://inteligencia-xternum.app.n8n.cloud/webhook/revisar-especialistas';
   var guardados = (AL.productos || []).map(function (p) { return p.codigo; });
 
+  var TX = window.TaloXTextos || { marca: '<b>XTERNUM</b>', error: function (a, d) { return 'No se pudo ' + a + ': ' + d; } };
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function $(id) { return document.getElementById(id); }
   function vacio(v) { return v == null || String(v).trim() === ''; }
@@ -52,11 +53,11 @@
 
   function faltan() {
     var f = [];
-    if (!A.productos.length) f.push('el producto');
-    if (A.nueva || !A.workflow_id) f.push(A.nueva ? 'esperar el especialista nuevo' : 'el especialista');
+    if (!A.productos.length) f.push('elegir el producto');
+    if (A.nueva || !A.workflow_id) f.push(A.nueva ? 'que exista el especialista nuevo' : 'elegir el especialista');
     else { var esp = (CAT.especialistas || []).filter(function (e) { return e.workflow_id === A.workflow_id; })[0]; if (esp && !esp.descripcion_revisada) f.push('validar la descripción del especialista'); }
-    if (vacio(A.area)) f.push('el área');
-    if (vacio(A.descripcion)) f.push('la descripción del entregable');
+    if (vacio(A.area)) f.push('elegir el área');
+    if (vacio(A.descripcion)) f.push('describir el entregable');
     return f;
   }
 
@@ -69,11 +70,11 @@
       h += '<span class="d">' + esc(e.para_que_sirve || 'Sin descripción: pregunta al equipo de TaloX qué hace.') + '</span>';
       if (e.aplica_a) h += '<span class="d"><i>Aplica a:</i> ' + esc(e.aplica_a) + '</span>';
       if (e.no_aplica_a) h += '<span class="d"><i>No aplica a:</i> ' + esc(e.no_aplica_a) + '</span>';
-      if (!e.descripcion_revisada) h += '<span class="d aviso-txt">Descripción sin validar por una persona. Para poder aprobar con este especialista hay que validarla en <a href="' + URL_ESP + '" target="_blank" rel="noopener">la página de especialistas</a> (después recarga esta página).</span>';
+      if (!e.descripcion_revisada) h += '<span class="d aviso-txt">Su descripción todavía no la validó una persona, y sin eso no se puede aprobar con este especialista. Valídala en <a href="' + URL_ESP + '" target="_blank" rel="noopener">la página de especialistas</a> (se abre en otra pestaña). Antes de recargar esta página, guarda tus cambios con «Guardar contrato» y «Guardar alta».</span>';
       h += '</span></label>';
     });
     h += '<label class="opcion' + (A.nueva ? ' elegida' : '') + '"><input type="radio" name="alta-esp" value="__nuevo__"' + (A.nueva ? ' checked' : '') + '>';
-    h += '<span class="opcion-cuerpo"><b>Ninguno aplica: pedir un especialista nuevo</b><span class="d">Queda registrado en la cola de mejoras de TaloX para que el equipo lo valide y lo construya. Mientras no exista, esta plantilla se guarda pero no se puede usar.</span></span></label>';
+    h += '<span class="opcion-cuerpo"><b>Ninguno aplica: pedir un especialista nuevo</b><span class="d">Se registra un pedido para que el equipo de TaloX lo construya. Mientras no exista, esta plantilla se guarda pero no se puede aprobar ni usar.</span></span></label>';
     h += '</div>';
     if (A.nueva) {
       h += '<div class="cmp" style="margin-top:10px;"><label class="t">Qué tendría que hacer el especialista nuevo</label><div class="hint" style="margin:2px 0 6px;">Con qué insumos trabajaría y qué resultado esperas. Es lo que lee el equipo para construirlo.</div><textarea id="alta-nota" rows="4">' + esc(A.nota) + '</textarea></div>';
@@ -85,10 +86,10 @@
     var h = '';
     if (SUG && SUG.justificacion) h += '<div class="aviso-caja limpio"><h4>Qué propone TaloX y por qué</h4><p style="margin:0;font-size:13.5px;">' + esc(SUG.justificacion) + '</p></div>';
     if (!SUG && !hayGuardado) h += '<div class="aviso-caja"><div>TaloX no pudo proponer el alta de esta plantilla. Completa los datos a mano.</div></div>';
-    if (P.especialista_solicitado && !P.workflow_id) h += '<div class="aviso-caja"><div>Ya se pidió un especialista nuevo para esta plantilla (está en la cola de mejoras de TaloX). Hasta que exista y lo elijas acá, la plantilla no se puede aprobar ni usar.</div></div>';
+    if (P.especialista_solicitado && !P.workflow_id) h += '<div class="aviso-caja"><div>Ya se pidió un especialista nuevo para esta plantilla. Hasta que exista y lo elijas aquí, la plantilla no se puede aprobar ni usar.</div></div>';
 
     h += '<div class="campo-card"><div class="campo-cab"><div><span class="etq">Producto</span>' + marca('productos') + '</div></div><div class="campo-cuerpo">';
-    h += '<div class="hint">Marca uno o más productos de XTERNUM en los que se entrega este documento. Así TaloX lo ofrece cuando se pide ese producto.</div><div class="chips">';
+    h += '<div class="hint">Marca los productos de ' + TX.marca + ' en los que se entrega este documento (puede ser más de uno). Cuando alguien pida ese producto, TaloX ofrecerá esta plantilla.</div><div class="chips">';
     (CAT.productos || []).forEach(function (p) {
       var on = A.productos.indexOf(p.codigo) >= 0;
       h += '<label><input type="checkbox" data-alta-prod="' + esc(p.codigo) + '"' + (on ? ' checked' : '') + '> ' + esc(p.nombre) + '</label>';
@@ -96,7 +97,7 @@
     h += '</div></div></div>';
 
     h += '<div class="campo-card"><div class="campo-cab"><div><span class="etq">Especialista que lo produce</span>' + marca('especialista') + '</div></div><div class="campo-cuerpo">';
-    h += '<div class="hint">El especialista es el flujo de TaloX que redacta este entregable. Elige el que mejor encaje con lo que describe cada uno.</div>';
+    h += '<div class="hint">El especialista es el flujo de TaloX que redacta este entregable. Cada uno explica qué hace y a qué entregables aplica; elige el que mejor encaje.</div>';
     h += '<div id="alta-esp-cont">' + especialistaHtml() + '</div></div></div>';
 
     h += '<div class="campo-card"><div class="campo-cab"><div><span class="etq">Datos con que se ofrece</span></div></div><div class="campo-cuerpo"><div class="fila">';
@@ -106,8 +107,8 @@
     h += '<div class="cmp"><label class="t">Se entrega a' + marca('destinatario') + '</label><select id="alta-dest">';
     (CAT.destinatarios || []).forEach(function (d) { h += '<option value="' + esc(d) + '"' + (d === A.destinatario ? ' selected' : '') + '>' + (d === 'interno' ? 'Uso interno de XTERNUM' : 'El cliente') + '</option>'; });
     h += '</select></div></div>';
-    h += '<div class="cmp"><label class="t">Para qué sirve este entregable' + marca('descripcion') + '</label><div class="hint" style="margin:2px 0 6px;">Qué es, en qué pedidos aplica y qué NO incluye. Es lo que TaloX lee para elegir entre plantillas parecidas.</div><textarea id="alta-desc" rows="4">' + esc(A.descripcion) + '</textarea></div>';
-    h += '<div class="cmp"><label class="t">Palabras clave' + marca('palabras') + '</label><div class="hint" style="margin:2px 0 6px;">Términos con los que se nombraría este entregable en un pedido, separados por comas.</div><input type="text" id="alta-kw" value="' + esc(A.palabras) + '"></div>';
+    h += '<div class="cmp"><label class="t">Para qué sirve este entregable' + marca('descripcion') + '</label><div class="hint" style="margin:2px 0 6px;">Tres cosas, en pocas líneas: qué es, en qué pedidos aplica y qué NO incluye. TaloX lo lee para elegir entre plantillas parecidas. Ejemplo: «Propuesta de un taller para equipos directivos. Aplica cuando el cliente busca cohesión del equipo. No incluye estudios de clima.»</div><textarea id="alta-desc" rows="4">' + esc(A.descripcion) + '</textarea></div>';
+    h += '<div class="cmp"><label class="t">Palabras clave' + marca('palabras') + '</label><div class="hint" style="margin:2px 0 6px;">Palabras con las que alguien nombraría este entregable al pedirlo, separadas por comas. Ejemplo: equipos directivos, cohesión, taller.</div><input type="text" id="alta-kw" value="' + esc(A.palabras) + '"></div>';
     h += '</div></div>';
 
     h += '<div class="fila-alta"><button type="button" class="boton-guardar" id="alta-guardar">💾 Guardar alta</button><span class="hint" id="alta-estado"></span></div>';
@@ -176,9 +177,9 @@
     var q = document.getElementById('validadoPor'); q = q ? q.value.trim() : '';
     var est = $('alta-estado'); est.textContent = 'Guardando...';
     guardar(q).then(function (j) {
-      est.textContent = j.especialista_solicitado ? 'Guardado. El pedido del especialista nuevo quedó en la cola de mejoras de TaloX.' : 'Guardado.';
+      est.textContent = j.especialista_solicitado ? 'Guardado. El pedido del especialista nuevo quedó registrado para el equipo de TaloX.' : 'Guardado.';
       avisar();
-    }).catch(function (e) { est.textContent = ''; est.className = 'hint malo-txt'; est.textContent = 'No se pudo guardar: ' + e.message; });
+    }).catch(function (e) { est.textContent = ''; est.className = 'hint malo-txt'; est.textContent = TX.error('guardar el alta', e.message); });
   });
 
   window.AltaEntregable = { faltan: faltan, guardar: guardar };

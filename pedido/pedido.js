@@ -8,6 +8,7 @@
   var productos = {};
   cat.productos.forEach(function (p) { productos[p.codigo] = p; });
   var $ = function (id) { return document.getElementById(id); };
+  var TX = window.TaloXTextos || { error: function (a, d) { return 'No se pudo ' + a + (d ? ': ' + d : '.'); } };
   // El HTML del flujo trae <main class="cuerpo">; se adapta al patrón HITL (#contenido > .cuerpo) para poder mostrar la pantalla final.
   (function () { var m = document.querySelector('main.cuerpo'); if (m && !document.getElementById('contenido')) { m.id = 'contenido'; m.className = ''; m.innerHTML = '<div class="cuerpo">' + m.innerHTML + '</div>'; } })();
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -28,7 +29,7 @@
 
   /* ---------- Modo gestión (pedido ya confirmado) ---------- */
   var ETAPAS = {
-    iniciado: 'Preparando el encargo',
+    iniciado: 'Preparando el pedido',
     hitl1_pendiente: 'Esperando tu aprobación del encuadre', hitl1_aprobado: 'Encuadre aprobado: redactando',
     hitl1_iterando: 'Ajustando el encuadre', en_redaccion_especialista: 'Redactando el borrador',
     hitl2_pendiente: 'Esperando tu revisión del borrador',
@@ -61,11 +62,11 @@
     $('titulo-paso').textContent = 'Seguimiento del pedido · Producción de entregables';
 
     if (P.estado === 'cancelado') {
-      confirmar('Pedido Cancelado', 'El pedido ha quedado detenido definitivamente: los entregables pendientes no se producirán.', false, listaEntregables(ents, false));
+      confirmar('Pedido cancelado', 'El pedido ha quedado detenido definitivamente: los entregables pendientes no se producirán.', false, listaEntregables(ents, false));
       return;
     }
     if (P.estado === 'completado') {
-      confirmar('¡Pedido Completado!', 'Todos los entregables del pedido fueron producidos y aprobados.', true, listaEntregables(ents, false));
+      confirmar('¡Pedido completado!', 'Todos los entregables del pedido fueron producidos y aprobados.', true, listaEntregables(ents, false));
       return;
     }
 
@@ -93,7 +94,7 @@
 
     function pintarPie() {
       confirmando = false;
-      $('pie-gestion').innerHTML = '<div class="quien"><label for="por-g">Quién decide:</label><input type="text" id="por-g" placeholder="tu nombre"></div>' +
+      $('pie-gestion').innerHTML = '<div class="quien"><label for="por-g">Tu nombre:</label><input type="text" id="por-g" placeholder="tu nombre"></div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="boton-iterar" id="actualizar">🔄 Actualizar ahora</button><button type="button" class="boton-rechazo" id="cancelar">✕ Cancelar Pedido</button></div>';
       $('por-g').value = recordarNombre();
       $('actualizar').onclick = function () { location.reload(); };
@@ -111,9 +112,9 @@
       $('si-cancelar').onclick = function () {
         var bt = $('si-cancelar'); bt.disabled = true; bt.textContent = 'Cancelando pedido...';
         post('pedido-accion', { pedido_id: P.pedido_id, accion: 'cancelar', por: por(), motivo: ($('motivo-g') ? $('motivo-g').value : '').trim() }).then(function (r) {
-          if (r.ok) confirmar('Pedido Cancelado', 'El pedido ha quedado detenido definitivamente: los entregables pendientes no se producirán.', false);
-          else { aviso_(r.j.motivo || 'No se pudo cancelar'); bt.disabled = false; bt.textContent = '✕ Sí, cancelar pedido'; }
-        }).catch(function () { aviso_('No hubo respuesta del servidor. Intenta de nuevo.'); bt.disabled = false; bt.textContent = '✕ Sí, cancelar pedido'; });
+          if (r.ok) confirmar('Pedido cancelado', 'El pedido ha quedado detenido definitivamente: los entregables pendientes no se producirán.', false);
+          else { aviso_(TX.error('cancelar el pedido', r.j.motivo)); bt.disabled = false; bt.textContent = '✕ Sí, cancelar pedido'; }
+        }).catch(function () { aviso_(TX.error('cancelar el pedido', '')); bt.disabled = false; bt.textContent = '✕ Sí, cancelar pedido'; });
       };
     }
     pintarPie();
@@ -122,8 +123,8 @@
       b.onclick = function () {
         b.disabled = true;
         post('pedido-accion', { pedido_id: P.pedido_id, accion: b.dataset.a, orden: Number(b.dataset.o), por: por() }).then(function (r) {
-          if (r.ok) location.reload(); else { aviso_(r.j.motivo || 'No se pudo aplicar la acción'); b.disabled = false; }
-        }).catch(function () { aviso_('No hubo respuesta del servidor. Intenta de nuevo.'); b.disabled = false; });
+          if (r.ok) location.reload(); else { aviso_(TX.error('aplicar la acción', r.j.motivo)); b.disabled = false; }
+        }).catch(function () { aviso_(TX.error('aplicar la acción', '')); b.disabled = false; });
       };
     });
 
@@ -276,7 +277,7 @@
       html += '<p class="ayuda">Según la tarea de Asana, este pedido corresponde a:</p>' + pre.map(item).join('') +
         '<p class="ayuda">Valida que sea el correcto. Si no lo es, desmárcalo y elige otro.</p>';
     } else {
-      html += '<div class="aviso-caja"><h4>No pude identificar el proyecto</h4><p>La tarea de Asana no coincide con ninguno de los proyectos registrados del cliente. Elige al menos uno de la lista.</p></div>';
+      html += '<div class="aviso-caja"><h4>No se pudo identificar el proyecto</h4><p>La tarea de Asana no coincide con ninguno de los proyectos registrados del cliente. Elige al menos uno de la lista.</p></div>';
     }
     if (otros.length) {
       html += '<details class="otros-proy"' + (pre.length ? '' : ' open') + '><summary>' +
@@ -313,13 +314,13 @@
         pedido_id: P.pedido_id, producto: producto, por: por, proyectos: elegidos,
         entregables: lista.map(function (c) { return { plantilla_codigo: c }; })
       }).then(function (r) {
-        if (r.ok) { confirmar('¡Pedido Confirmado!', 'El pedido fue validado y TaloX empieza con el primer entregable. Podrás seguir el avance y aprobar cada etapa desde esta misma página.', true, '<p><button type="button" class="boton" id="ver-seg">Ver seguimiento del pedido</button></p>'); $('ver-seg').onclick = function () { location.reload(); }; }
+        if (r.ok) { confirmar('¡Pedido confirmado!', 'El pedido fue validado y TaloX empieza con el primer entregable. Podrás seguir el avance y aprobar cada etapa desde esta misma página.', true, '<p><button type="button" class="boton" id="ver-seg">Ver seguimiento del pedido</button></p>'); $('ver-seg').onclick = function () { location.reload(); }; }
         else {
-          var mot = r.j.motivos || [r.j.mensaje || 'No se pudo confirmar'];
+          var mot = r.j.motivos || [r.j.mensaje || TX.error('confirmar el pedido', '')];
           $('avisos').innerHTML = '<div class="caja-err"><ul>' + mot.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
           $('estado').textContent = ''; b.disabled = false;
         }
-      }).catch(function (e) { $('estado').className = 'msg err'; $('estado').textContent = 'Error de red: ' + e.message; b.disabled = false; });
+      }).catch(function (e) { $('estado').className = 'msg err'; $('estado').textContent = TX.error('confirmar el pedido', e.message); b.disabled = false; });
     };
     try { $('por').value = localStorage.getItem('talox_nombre') || P.solicitante_nombre || ''; } catch (e) { $('por').value = P.solicitante_nombre || ''; }
   }
