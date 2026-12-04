@@ -465,6 +465,15 @@
     return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, opciones: ops, por: por };
   };
 
+  // El paso siguiente lo decide Supabase (propuesta_com_paso): si falla, queda el enlace al trabajo a realizar.
+  var siguientePaso = function (el) {
+    fetch(D.webhook + '/com-propuesta-paso?propuesta_id=' + encodeURIComponent(P.id)).then(function (r) { return r.json(); }).then(function (j) {
+      var s = j && j.siguiente;
+      if (!s || !s.url || s.codigo === 'encuadre') return;
+      var a = document.createElement('a'); a.href = s.url; a.textContent = 'Siguiente: ' + String(s.nombre || '').toLowerCase() + ' →';
+      el.textContent = 'Encuadre guardado. '; el.appendChild(a);
+    }).catch(function () {});
+  };
   var post = function (ruta, body) {
     return fetch(D.webhook + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   };
@@ -592,7 +601,7 @@
     var libera = function () { $('confirmar').disabled = enviada; $('validar').disabled = enviada; };
     post('/com-propuesta-confirmar', armarBody()).then(function (j) {
       if (!(j && j.ok)) { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo guardar.'; libera(); return null; }
-      if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo para poder redactar.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
+      if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo para poder redactar.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; if (!estructuraLista()) siguientePaso(msg); P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
       msg.textContent = 'Validando…';
       return post('/com-propuesta-validar', { propuesta_id: P.id, por: por }).then(function (v) {
         if (v && v.ok) { msg.className = 'msg ok'; msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Queda como referencia para próximas propuestas.'; P.presupuesto_validado_el = new Date().toISOString(); P.presupuesto_validado_por = por; renderBadge(); var rbn = document.getElementById('redactar'); if (rbn) { rbn.style.display = ''; rbn.scrollIntoView({ block: 'center' }); } msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Ya podés redactar la propuesta: tocá Redactar propuesta.'; }
