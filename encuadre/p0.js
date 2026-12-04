@@ -580,7 +580,13 @@
     msg.textContent = 'Guardando el encuadre…';
     post('/com-propuesta-confirmar', armarBody()).then(function (r) {
       if (!(r && r.ok)) { msg.className = 'msg err'; msg.textContent = (r && r.error) || 'No se pudo guardar.'; return; }
-      window.location.href = D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id;
+      // El paso siguiente lo decide Supabase (en licitaciones, primero el contrato); si falla, va al trabajo a realizar.
+      var irA = function (u) { window.location.href = u; };
+      var porDefecto = D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id;
+      fetch(D.webhook + '/com-propuesta-paso?propuesta_id=' + encodeURIComponent(P.id)).then(function (x) { return x.json(); }).then(function (j) {
+        var sg = j && j.siguiente;
+        irA(sg && sg.url && sg.codigo !== 'encuadre' ? sg.url : porDefecto);
+      }).catch(function () { irA(porDefecto); });
     }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; });
   };
   var guardar = function (validar) {
