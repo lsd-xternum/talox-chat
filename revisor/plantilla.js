@@ -367,7 +367,7 @@
   function guardar() {
     return asegurarNombre().then(function (n) {
       if (!n) throw new Error('sin nombre');
-      return llamar('guardar-contrato', { file_id: D.file_id, contrato: C, validado_por: n, cargado_el: D.actualizado_el || null });
+      return llamar('guardar-contrato', { ref: D.ref, contrato: C, validado_por: n, cargado_el: D.actualizado_el || null });
     }).then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; return j; });
   }
 
@@ -379,7 +379,7 @@
   window.enviarAprobacion = function () {
     bloquear('Guardando y aprobando la plantilla...');
     guardar().then(function () { return window.AltaEntregable.guardar(quien()); })
-      .then(function () { return llamar('aprobar-plantilla', { file_id: D.file_id, por: quien() }); })
+      .then(function () { return llamar('aprobar-plantilla', { ref: D.ref, por: quien() }); })
       .then(function () { confirmar('¡Plantilla aprobada!', 'Ya está en el catálogo de TaloX: se puede ofrecer en los pedidos de sus productos.', true); })
       .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('aprobar la plantilla', e.message)); });
   };
@@ -387,7 +387,7 @@
     dlgTexto('Cuenta por qué rechazas esta plantilla y qué habría que corregir. El motivo queda registrado.', { etiqueta: 'Motivo del rechazo', si: 'Rechazar plantilla' }).then(function (m) {
       if (!m) return;
       bloquear('Registrando rechazo...');
-      return llamar('rechazar-plantilla', { file_id: D.file_id, motivo: m })
+      return llamar('rechazar-plantilla', { ref: D.ref, motivo: m })
         .then(function () { confirmar('Plantilla rechazada', 'El motivo quedó registrado para quien corrija la plantilla.', false); })
         .catch(function (e) { dlgAviso(TX.error('rechazar la plantilla', e.message)); desbloquear(); });
     });
