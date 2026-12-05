@@ -161,7 +161,7 @@
     if (A.nueva && vacio(A.nota)) return Promise.reject(new Error('Cuenta qué tendría que hacer el especialista nuevo.'));
     return fetch('https://inteligencia-xternum.app.n8n.cloud/webhook/guardar-alta', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ file_id: D.file_id, datos: cuerpo(), por: quien || '' })
+      body: JSON.stringify({ ref: D.ref, datos: cuerpo(), por: quien || '' })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (j) {
         if (!res.ok || j.ok === false) throw new Error((j.motivos && j.motivos.join('; ')) || j.mensaje || 'Error del servidor');
