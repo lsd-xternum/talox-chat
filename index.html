@@ -1497,7 +1497,7 @@ if (esEncargoInterno) {
           "Authorization": `Bearer ${authToken}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ messages: sanitizedMessages })
+        body: JSON.stringify({ messages: sanitizedMessages, encuadre: payload.linea === 'propuesta' ? null : encuadreActual() })
       });
 
       if (!res.ok) {
