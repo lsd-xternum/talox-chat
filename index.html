@@ -1651,6 +1651,31 @@ ${enlaceHtml(d.url, 'Abrir encuadre de la propuesta (HITL-C)')}`;
         return;
       }
 
+      // Camino por ruta (motor de rutas): si hay una ruta activa para la clase del pedido, el pedido nace ahí
+      // y las decisiones le llegan al consultor en el muro. Sin ruta activa para la clase, sigue el camino anterior.
+      try {
+        const { data: lan, error: lanErr } = await supabaseClient.rpc('pedido_lanzar', { p_encuadre: encuadreActual() });
+        if (lanErr) throw new Error(lanErr.message);
+        if (lan && lan.ok) {
+          const msgRuta = `🚀 **Pedido lanzado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.\n\nTe aviso por acá cuando haya algo para decidir.`;
+          appendMessage(msgRuta, false);
+          conversationHistory.push({ role: "assistant", content: msgRuta });
+          saveSessionState();
+          btn.innerText = "Aprobar y Despachar a n8n";
+          btn.disabled = false;
+          consultarMuro();
+          return;
+        }
+        if (lan && lan.motivo !== 'sin_ruta') {
+          throw new Error(lan.mensaje || lan.motivo || 'No se pudo lanzar el pedido');
+        }
+      } catch (err) {
+        appendMessage(`⚠️ Error al lanzar el pedido: ${err.message}`, false);
+        btn.innerText = "Aprobar y Despachar a n8n";
+        btn.disabled = false;
+        return;
+      }
+
       // Camino por producto: se crea el pedido y el consultor lo valida en el HITL 0 (quitar/agregar/reordenar entregables)
       if (!esArquitecto && payload.producto_codigo) {
         try {
