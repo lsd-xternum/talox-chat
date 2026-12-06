@@ -1253,6 +1253,37 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       }
     }
 
+    // ---- Compuerta del encuadre por datos (Supabase: encuadre_campos + encuadre_faltantes)
+    const compuertaEncuadre = { firma: null, resultado: null, error: false };
+    function encuadreActual() {
+      const cliente = (payload.cliente_oficial && payload.cliente_oficial !== '--') ? String(payload.cliente_oficial).trim() : '';
+      const interno = cliente === 'XTERNUM INTERNO' || (Array.isArray(payload.plan_agente) && payload.plan_agente.some(t => t.capacidad === 'arquitecto_talox'));
+      const md = payload.mandato_operativo;
+      const objetivo = typeof md === 'string' ? md : ((md && (md.tarea_descripcion || md.resumen_analisis)) || '');
+      return {
+        cliente: cliente,
+        clase: payload.linea === 'propuesta' ? 'propuesta' : (cliente ? (interno ? 'interno' : 'entregable') : ''),
+        producto: payload.producto_codigo || '',
+        objetivo: objetivo && objetivo !== 'Sin descripción' ? objetivo : ''
+      };
+    }
+    const firmaEncuadre = (e) => JSON.stringify(e);
+    async function solicitarFaltantesEncuadre() {
+      const e = encuadreActual();
+      const f = firmaEncuadre(e);
+      if (compuertaEncuadre.firma === f) return;
+      compuertaEncuadre.firma = f; compuertaEncuadre.resultado = null; compuertaEncuadre.error = false;
+      try {
+        const { data, error } = await supabaseClient.rpc('encuadre_faltantes', { p_encuadre: e });
+        if (compuertaEncuadre.firma !== f) return; // el encuadre cambió mientras tanto
+        if (error || !data) { compuertaEncuadre.error = true; console.warn('[TaloX Encuadre]', error && error.message); }
+        else compuertaEncuadre.resultado = data;
+      } catch (err) {
+        if (compuertaEncuadre.firma === f) { compuertaEncuadre.error = true; console.warn('[TaloX Encuadre]', err); }
+      }
+      renderCanvas();
+    }
+
     function renderCanvas() {
       document.getElementById('uiCliente').innerText = payload.cliente_oficial || '--';
       document.getElementById('uiPlantilla').innerText = payload.producto_nombre || payload.producto_codigo || payload.plantilla_codigo || 'Se define en el chat';
@@ -1292,8 +1323,27 @@ if (esEncargoInterno) {
       const estaListoPorModelo = payload.estado_encuadre === 'listo_para_ejecutar';
       const sinBloqueadores = !payload.bloqueadores || payload.bloqueadores.length === 0;
       const tareasCompletas = (payload.plan_agente && payload.plan_agente.length > 0 && payload.plan_agente.every(t => t.parametros_completos !== false)) || Boolean(payload.producto_codigo) || payload.linea === 'propuesta';
+      const reglaAnterior = tieneCliente && estaListoPorModelo && sinBloqueadores && tareasCompletas;
 
-      const listoParaDespachar = tieneCliente && estaListoPorModelo && sinBloqueadores && tareasCompletas;
+      // El botón se habilita por datos: Supabase (encuadre_faltantes) dice qué falta del encuadre.
+      // La línea de propuestas comerciales conserva su regla (el consultor confirma la oportunidad) hasta que se definan sus campos.
+      // Si la comprobación no responde, se usa la regla anterior para no dejar el chat trabado.
+      const esPropuestaLinea = payload.linea === 'propuesta';
+      let faltantesVisibles = [];
+      let listoParaDespachar;
+      if (esPropuestaLinea) {
+        listoParaDespachar = reglaAnterior;
+      } else {
+        solicitarFaltantesEncuadre();
+        if (compuertaEncuadre.firma === firmaEncuadre(encuadreActual()) && compuertaEncuadre.resultado) {
+          listoParaDespachar = compuertaEncuadre.resultado.listo === true;
+          faltantesVisibles = compuertaEncuadre.resultado.faltan || [];
+        } else if (compuertaEncuadre.error) {
+          listoParaDespachar = reglaAnterior;
+        } else {
+          listoParaDespachar = false; // comprobando
+        }
+      }
 
       const badge = document.getElementById('badgeEstado');
       const btnAprobar = document.getElementById('btnAprobar');
@@ -1309,7 +1359,11 @@ if (esEncargoInterno) {
         badge.className = "insignia insignia-status";
         badge.innerText = "En Definición";
         btnAprobar.disabled = true;
-        if (payload.bloqueadores && payload.bloqueadores.length > 0) {
+        const escB = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        if (faltantesVisibles.length > 0) {
+          blockerList.innerHTML = faltantesVisibles.map(f => `<li><strong>${escB(f.etiqueta)}</strong>: ${escB(f.pregunta)}</li>`).join('');
+          blockerBox.style.display = "block";
+        } else if (payload.bloqueadores && payload.bloqueadores.length > 0) {
           blockerList.innerHTML = payload.bloqueadores.map(b => `<li>${b}</li>`).join('');
           blockerBox.style.display = "block";
         } else {
