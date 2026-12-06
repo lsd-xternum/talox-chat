@@ -900,6 +900,18 @@
     const canalesActivos = new Map();
     const intervalosActivos = new Map();
 
+    // Consultas periódicas que se pausan con la pestaña oculta y se ponen al día al volver a verla.
+    const refrescosAlVolver = new Map(); // id del intervalo -> función a ejecutar
+    function intervaloVisible(fn, ms) {
+      const id = setInterval(() => { if (!document.hidden) fn(); }, ms);
+      refrescosAlVolver.set(id, fn);
+      return id;
+    }
+    function quitarIntervalo(id) { clearInterval(id); refrescosAlVolver.delete(id); }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refrescosAlVolver.forEach(fn => { try { fn(); } catch (_) {} });
+    });
+
     let conversationHistory = [];
     let payload = {
       solicitud_id: "",
@@ -925,6 +937,7 @@
       await initAuth();
       await syncSupabase();
       await initSession();
+      iniciarMuro();
       setupResizer();
 
       const inputArea = document.getElementById('chatInput');
@@ -956,6 +969,7 @@
       if (!session) {
         overlay.style.display = 'flex';
         profileBar.style.display = 'none';
+        detenerMuro();
         return;
       }
 
@@ -978,6 +992,7 @@
         email: user.email,
         auth_id: user.id
       };
+      if (muroListo) iniciarMuro();
     }
 
     async function loginConGoogle() {
@@ -1704,14 +1719,14 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
         canalesActivos.delete(solicitudId);
       }
       if (intervalosActivos.has(solicitudId)) {
-        clearInterval(intervalosActivos.get(solicitudId));
+        quitarIntervalo(intervalosActivos.get(solicitudId));
         intervalosActivos.delete(solicitudId);
       }
 
       let intervalId = null;
       const detenerPolling = () => {
         if (intervalId) {
-          clearInterval(intervalId);
+          quitarIntervalo(intervalId);
           intervalId = null;
         }
         if (intervalosActivos.has(solicitudId)) {
@@ -1762,7 +1777,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
       canalesActivos.set(solicitudId, canal);
 
       consultarEstado();
-      intervalId = setInterval(consultarEstado, 5000);
+      intervalId = intervaloVisible(consultarEstado, 5000);
       intervalosActivos.set(solicitudId, intervalId);
     }
 
@@ -1774,7 +1789,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     }
     function quitarPedidoActivo(id) {
       const p = pedidosVigilados.get(id);
-      if (p && p.timer) clearInterval(p.timer);
+      if (p && p.timer) quitarIntervalo(p.timer);
       pedidosVigilados.delete(id);
       guardarPedidosActivos();
     }
@@ -1860,6 +1875,61 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
       conversationHistory.push({ role: "assistant", content: texto });
       saveSessionState();
     }
+    // ---- Muro de decisiones (motor de rutas): puertas que esperan al consultor y avisos de sus pedidos.
+    // Una sola consulta a muro_estado() (con la sesión del consultor). El ritmo lo decide lo que responde el servidor:
+    // rápido mientras tenga un pedido trabajando, lento si no. Se pausa con la pestaña oculta (intervaloVisible).
+    const MURO_RAPIDO_MS = 6000, MURO_LENTO_MS = 60000, MURO_AVISO_MAX_MS = 2 * 24 * 60 * 60 * 1000;
+    const puertasAvisadas = new Set();
+    let muroListo = false, muroTimer = null, muroPeriodo = 0, muroConsultando = false, muroPrimeraConsulta = true;
+    const lineaPuerta = (p) => `**${escHtml(p.cliente || 'Pedido')}**: ${escHtml(p.paso || 'decisión pendiente')}` +
+      (esUrlHttps(p.url) ? `\n  ${enlaceHtml(p.url, 'Abrir y decidir')}` : '');
+    function programarMuro(ms) {
+      if (muroPeriodo === ms && muroTimer) return;
+      if (muroTimer) quitarIntervalo(muroTimer);
+      muroPeriodo = ms;
+      muroTimer = intervaloVisible(consultarMuro, ms);
+    }
+    function detenerMuro() {
+      if (muroTimer) quitarIntervalo(muroTimer);
+      muroTimer = null; muroPeriodo = 0; muroPrimeraConsulta = true; puertasAvisadas.clear();
+    }
+    function iniciarMuro() {
+      muroListo = true;
+      if (!currentUserSession || muroTimer) return;
+      programarMuro(MURO_LENTO_MS);
+      consultarMuro();
+    }
+    async function consultarMuro() {
+      if (muroConsultando || !currentUserSession) return;
+      muroConsultando = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('muro_estado');
+        if (error || !data) return;
+        const puertas = Array.isArray(data.puertas) ? data.puertas : [];
+        const avisos = Array.isArray(data.avisos) ? data.avisos : [];
+        // Puertas: al abrir se listan todas las pendientes; después, solo las nuevas. No se guardan en el historial:
+        // mientras sigan esperando se vuelven a listar en cada carga, así un enlace perdido no deja el pedido trabado.
+        const nuevas = puertas.filter(p => !puertasAvisadas.has(p.token));
+        nuevas.forEach(p => puertasAvisadas.add(p.token));
+        if (nuevas.length) {
+          const titulo = muroPrimeraConsulta && nuevas.length > 1
+            ? `⏳ **Tenés ${nuevas.length} decisiones esperándote**`
+            : (nuevas.length === 1 ? '⏳ **Hay una decisión esperándote**' : `⏳ **Hay ${nuevas.length} decisiones esperándote**`);
+          appendMessage(`${titulo}\n\n${nuevas.map(p => '- ' + lineaPuerta(p)).join('\n')}`, false);
+        }
+        // Avisos de pasos notificadores: una sola vez por aviso, aunque se recargue (se recuerda en el navegador).
+        avisos.forEach(a => {
+          if (!a || !a.texto || Date.now() - new Date(a.el).getTime() > MURO_AVISO_MAX_MS) return;
+          const clave = 'muro-aviso-' + a.ejecucion_id;
+          if (yaAvisadoEnHistorial(clave)) return;
+          registrarAvisoVisto(clave);
+          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}`);
+        });
+        muroPrimeraConsulta = false;
+        programarMuro(Number(data.en_marcha) > 0 ? MURO_RAPIDO_MS : MURO_LENTO_MS);
+      } catch (err) { console.warn('[TaloX Muro]', err); }
+      finally { muroConsultando = false; }
+    }
     function activarEscuchaPedido(pedidoId, cliente, urlHitl0, inicio) {
       if (pedidosVigilados.has(pedidoId)) return;
       const est = { id: pedidoId, cliente: cliente || 'Cliente', url: urlHitl0 || '', inicio: inicio || Date.now(), timer: null, escuchadas: new Set() };
@@ -1902,7 +1972,7 @@ ${enlaceHtml(u, 'Abrir seguimiento del pedido')}`);
         } catch (err) { console.warn('[TaloX Pedido ' + pedidoId + ']', err); }
       };
       consultar();
-      est.timer = setInterval(consultar, 6000);
+      est.timer = intervaloVisible(consultar, 6000);
     }
     function urlPedido(est, pedidoId) {
       if (est && esUrlHttps(est.url)) return est.url;
