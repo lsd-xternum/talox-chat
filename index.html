@@ -2002,7 +2002,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
           const clave = 'muro-aviso-' + a.ejecucion_id;
           if (yaAvisadoEnHistorial(clave)) return;
           registrarAvisoVisto(clave);
-          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}`);
+          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${esUrlHttps(a.url) ? '\n\n' + enlaceHtml(a.url, 'Abrir documento') : ''}`);
         });
         muroPrimeraConsulta = false;
         programarMuro(Number(data.en_marcha) > 0 ? MURO_RAPIDO_MS : MURO_LENTO_MS);
