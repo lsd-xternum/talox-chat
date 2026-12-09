@@ -239,6 +239,11 @@
     });
   }
 
+  function cargarAviso(listo) {
+    if (window.TaloXAviso) { listo(); return; }
+    var sc = document.createElement('script'); sc.src = 'https://lsd-xternum.github.io/talox-chat/revisor/aviso.js?v=1'; sc.onload = listo; document.head.appendChild(sc);
+  }
+
   function problemas() {
     var m = [];
     if (!lista.length) m.push('El pedido necesita al menos un entregable.');
@@ -300,12 +305,12 @@
     pintarProducto(); pintarLista(); pintarResultados(); pintarProyectos();
     $('buscar').oninput = pintarResultados;
     // Qué falta y qué botón apretar: lo pinta el módulo compartido (revisor/aviso.js)
-    if (window.TaloXAviso) window.TaloXAviso.vigilar({
+    cargarAviso(function () { window.TaloXAviso.vigilar({
       boton: '#confirmar',
       faltan: problemas,
       avisos: function () { return ((D.proyectos || []).length && !proyectosElegidos().length) ? ['no marcaste ningún proyecto de Drive: TaloX buscará insumos solo en los documentos generales del cliente'] : []; },
       info: 'Revisá el producto, el orden de los entregables y los proyectos de Drive.'
-    });
+    }); });
     $('buscar').onfocus = pintarResultados;
     $('confirmar').onclick = function () {
       var elegidos = proyectosElegidos();
