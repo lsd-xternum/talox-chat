@@ -305,10 +305,13 @@
     renderDetalle();
   };
 
+  var SUG = D.tipo_sugerido || null;
   var renderTipo = function () {
     var h = '';
+    var sugT = SUG ? tipoDe(SUG.codigo) : null;
+    if (sugT) h += '<div class=okb>TaloX sugiere el tipo <strong>' + esc(sugT.nombre) + '</strong>. ' + esc(SUG.motivo || '') + ' Podés elegir otro.</div>';
     TIPOS.forEach(function (t) {
-      h += '<label class=op><input type=radio name=tipo' + at('value', t.codigo) + (st.tipo === t.codigo ? ' checked' : '') + '> <strong>' + esc(t.nombre) + '</strong><span class=meta>' + esc(t.descripcion) + '</span></label>';
+      h += '<label class=op><input type=radio name=tipo' + at('value', t.codigo) + (st.tipo === t.codigo ? ' checked' : '') + '> <strong>' + esc(t.nombre) + '</strong>' + (sugT && sugT.codigo === t.codigo ? ' <span class=meta style=' + Q + 'display:inline;color:#2F6B4F;font-weight:700' + Q + '>· sugerido por TaloX</span>' : '') + '<span class=meta>' + esc(t.descripcion) + '</span></label>';
     });
     $('tipos').innerHTML = h;
     var t = tipoDe(st.tipo);
