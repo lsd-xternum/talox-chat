@@ -643,6 +643,22 @@
     }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; libera(); });
   };
 
+  // Qué falta para el paso en curso (lo lee p4.js para el aviso de paso). modo: 'encuadre' (guardar y seguir) o 'validar' (validar el presupuesto).
+  window.__ENC_FALTA__ = function (modo) {
+    var m = []; var tp = tipoDe(st.tipo);
+    if (!tp) m.push('elegí el tipo de propuesta');
+    else if (tp.requiere_especifica && !st.producto) m.push('elegí la propuesta específica');
+    if (D.leads && D.leads.length && !st.lead) m.push('elegí el lead');
+    if (modo === 'validar') {
+      for (var i = 0; i < st.n; i++) {
+        if (!st.op[i].lineas.length) { m.push('la opción ' + (i + 1) + ' no tiene actividades'); continue; }
+        var vac = st.op[i].lineas.filter(function (l) { return String(l.actividad || '').trim() !== '' && (totLinea(l) <= 0 || num(l.cantidad) <= 0); }).length;
+        if (vac) m.push('la opción ' + (i + 1) + ' tiene ' + vac + (vac === 1 ? ' actividad' : ' actividades') + ' sin horas o sin cantidad');
+      }
+    }
+    if (!$('por').value.trim()) m.push('escribí tu nombre');
+    return m;
+  };
   $('dedicacion').checked = !!P.incluye_dedicacion;
   $('foco').value = P.foco_antecedentes || '';
   if (enviada) { $('confirmar').disabled = true; $('validar').disabled = true; $('estado').textContent = 'Esta propuesta ya fue enviada: no se puede modificar.'; }

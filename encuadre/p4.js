@@ -49,5 +49,14 @@
   }
   if (trabajoOk) conf.textContent = 'Guardar presupuesto';
   pie.insertBefore(hint, pie.firstChild);
+  // Qué falta y qué botón apretar: lo pinta el módulo compartido (revisor/aviso.js); lo que falta lo calcula p0.js.
+  if (window.TaloXAviso && !P.doc_url) {
+    var modo = presOk ? 'redactar' : (trabajoOk ? 'validar' : 'encuadre');
+    window.TaloXAviso.vigilar({
+      boton: modo === 'encuadre' ? '#confirmar' : (modo === 'validar' ? '#validar' : '#redactar'),
+      faltan: function () { return (modo === 'redactar' || !window.__ENC_FALTA__) ? [] : window.__ENC_FALTA__(modo); },
+      info: modo === 'redactar' ? 'El presupuesto está validado.' : ''
+    });
+  }
 })();
 window.__ENC_OK__ = (window.__ENC_OK__ || 0) + 1;
