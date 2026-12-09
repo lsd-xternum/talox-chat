@@ -1634,15 +1634,14 @@ if (esEncargoInterno) {
           };
           const resp = await fetch(base + '/com-propuesta-nueva', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
           const d = await resp.json().catch(() => ({}));
-          if (!resp.ok || !d.ok || !esUrlHttps(d.url)) throw new Error((d && d.error) || ('HTTP ' + resp.status));
-          const msgProp = `📄 **Propuesta creada para ${escHtml(clienteActual)}**${payload.lead_nombre ? ' · ' + escHtml(payload.lead_nombre) : ''}.
+          if (!resp.ok || !d.ok) throw new Error((d && d.error) || ('HTTP ' + resp.status));
+          const msgProp = `📄 **Propuesta lanzada para ${escHtml(clienteActual)}**${payload.lead_nombre ? ' · ' + escHtml(payload.lead_nombre) : ''}.
 
-Confirma el encuadre, el tipo de propuesta y el presupuesto:
-
-${enlaceHtml(d.url, 'Abrir encuadre de la propuesta (HITL-C)')}`;
+Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
           appendMessage(msgProp, false);
           conversationHistory.push({ role: "assistant", content: msgProp });
           saveSessionState();
+          consultarMuro();
         } catch (err) {
           appendMessage(`⚠️ Error al crear la propuesta: ${err.message}`, false);
         }
