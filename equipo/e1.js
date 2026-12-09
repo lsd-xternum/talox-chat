@@ -51,8 +51,9 @@
   var just = function (id) { var j = J[id]; return j && j.texto ? '<span class=meta>' + esc(j.texto) + (j.confianza ? ' (confianza ' + esc(j.confianza) + ')' : '') + '</span>' : ''; };
 
   var cuenta = function (k) { return sel[k].length; };
-  var contar = function (k) { var m = maxDe(PIEZA[k]); return cuenta(k) + (m != null ? ' de ' + m : '') + ' elegidos'; };
-  var sobran = function (k) { var m = maxDe(PIEZA[k]); return m != null && cuenta(k) > m ? cuenta(k) - m : 0; };
+  // El equipo tiene un tope por tipo de propuesta; en testimonios y experiencias el maximo es solo lo que TaloX recomienda.
+  var contar = function (k) { var m = maxDe(PIEZA[k]); return cuenta(k) + (m != null ? (k === 'consultores' ? ' de ' + m : ' · TaloX recomienda hasta ' + m) : '') + ' elegidos'; };
+  var sobran = function (k) { var m = maxDe(PIEZA[k]); return k === 'consultores' && m != null && cuenta(k) > m ? cuenta(k) - m : 0; };
 
   var hay = function (k) { return on(PIEZA[k]); };
 
@@ -135,8 +136,8 @@
     h += '<p class=ayuda>Qué piezas aplican se define en Estructura y alcance (las apagadas no se muestran).</p></div>';
     var alguna = false;
     if (hay('consultores')) { h += bloqueEquipo(); alguna = true; }
-    if (hay('testimonios')) { h += bloqueLista('testimonios', 'Testimonios', 'Aparecen en una página de la parte corporativa. Máximo ' + (maxDe('testimonios') || 5) + '.'); alguna = true; }
-    if (hay('experiencias')) { h += bloqueLista('experiencias', 'Experiencias', 'Aparecen en la parte corporativa. Máximo ' + (maxDe('experiencias') || 8) + '.'); alguna = true; }
+    if (hay('testimonios')) { h += bloqueLista('testimonios', 'Testimonios', 'Aparecen en una página de la parte corporativa. TaloX recomienda hasta ' + (maxDe('testimonios') || 5) + ': podés agregar o quitar los que quieras.'); alguna = true; }
+    if (hay('experiencias')) { h += bloqueLista('experiencias', 'Experiencias', 'Aparecen en la parte corporativa. TaloX recomienda hasta ' + (maxDe('experiencias') || 8) + ': podés agregar o quitar los que quieras.'); alguna = true; }
     if (!alguna) h += '<div class=sec><div class=aviso>Ninguna de estas piezas está encendida para esta propuesta. Confirmá para seguir.</div></div>';
     h += '</div></div><div class=pie><div class=pie-i><div id=hint class=hint></div><input type=text id=por placeholder="tu nombre"><span class=msg id=estado></span><span style=flex:1></span><button type=button class=boton id=confirmar>✓ Confirmar equipo y antecedentes</button></div></div>';
     var porPrev = (document.getElementById('por') || {}).value;
