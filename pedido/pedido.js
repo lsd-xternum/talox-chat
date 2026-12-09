@@ -299,6 +299,13 @@
     propuesta();
     pintarProducto(); pintarLista(); pintarResultados(); pintarProyectos();
     $('buscar').oninput = pintarResultados;
+    // Qué falta y qué botón apretar: lo pinta el módulo compartido (revisor/aviso.js)
+    if (window.TaloXAviso) window.TaloXAviso.vigilar({
+      boton: '#confirmar',
+      faltan: problemas,
+      avisos: function () { return ((D.proyectos || []).length && !proyectosElegidos().length) ? ['no marcaste ningún proyecto de Drive: TaloX buscará insumos solo en los documentos generales del cliente'] : []; },
+      info: 'Revisá el producto, el orden de los entregables y los proyectos de Drive.'
+    });
     $('buscar').onfocus = pintarResultados;
     $('confirmar').onclick = function () {
       var elegidos = proyectosElegidos();
