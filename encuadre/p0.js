@@ -224,6 +224,7 @@
       (E.etapas || []).forEach(function (x) { if (String(x.nombre || '').trim() === g.fase) et = x; });
       h += '<tr class=cap><td colspan=' + ncol + '><button type=button class=secb data-act=agregarcap' + at('data-o', i) + at('data-g', gi) + '>+ Actividad</button><strong>' + (g.fase ? 'Capítulo ' + (gi + 1) + ': ' + esc(g.fase) : 'Actividades sin capítulo') + '</strong>';
       if (et && et.plazo) h += ' <span class=cdet>· ' + esc(et.plazo) + '</span>';
+      if (et && et.opcional) h += ' <span class=cdet>· Opcional para el cliente (se presupuesta aparte)</span>';
       if (et && (et.entregables || []).length) h += '<div class=cdet>Entregables: ' + et.entregables.map(function (x) { return esc(x); }).join(' · ') + '</div>';
       h += '</td></tr>';
       h += '<tr class=hdr><th>Actividad</th><th>Unidad</th><th>Cant.</th>' + CATS.map(function (c) { return '<th>' + esc(c.nombre) + '</th>'; }).join('') + '<th>Total h</th><th></th></tr>';
@@ -620,6 +621,11 @@
   $('dedicacion').checked = !!P.incluye_dedicacion;
   $('foco').value = P.foco_antecedentes || '';
   if (enviada) { $('confirmar').disabled = true; $('validar').disabled = true; $('estado').textContent = 'Esta propuesta ya fue enviada: no se puede modificar.'; }
+  window.__PRES_FALTA__ = function () {
+    var r = { opciones: st.n, sinHoras: 0, porOpcion: [] };
+    for (var i = 0; i < st.n; i++) { var c = 0; (st.op[i].lineas || []).forEach(function (l) { if (String(l.actividad || '').trim() !== '' && totLinea(l) <= 0) c++; }); r.porOpcion.push(c); r.sinHoras += c; }
+    return r;
+  };
   renderBadge(); renderTrabajo(); renderLeads(); renderTipo(); renderN(); renderOpciones();
   (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enviada && st.n > 0 && st.producto && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
 })();

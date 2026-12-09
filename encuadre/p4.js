@@ -30,7 +30,18 @@
     hint.innerHTML = '<strong>Paso 1 de 3 · Encuadre.</strong> Completá lo de arriba y seguí: después se define el trabajo a realizar y por último el presupuesto.';
   } else if (!presOk) {
     ocultar(red);
-    hint.innerHTML = '<strong>Paso 3 de 3 · Presupuesto.</strong> Ajustá horas y medidas por opción y validá el presupuesto: al validarlo, TaloX redacta la propuesta solo.';
+    var texto = function () {
+      var f = window.__PRES_FALTA__ ? window.__PRES_FALTA__() : null;
+      var cab = '<strong>Paso 3 de 3 · Presupuesto.</strong> ';
+      if (!f || f.opciones === 0) return cab + 'Esta propuesta va sin precio. Tocá <strong>✓ Validar presupuesto</strong> (abajo): después TaloX redacta solo.';
+      if (f.sinHoras > 0) {
+        var ops = []; f.porOpcion.forEach(function (c, i) { if (c > 0) ops.push('opción ' + (i + 1) + ': ' + c); });
+        return cab + '<strong>Falta cargar horas en ' + f.sinHoras + ' actividades (' + ops.join(' · ') + ').</strong> Tocá <strong>Estimar horas con TaloX</strong> en cada opción (tarda un minuto) o escribilas a mano. Cuando no quede ninguna en cero, tocá <strong>✓ Validar presupuesto</strong>.';
+      }
+      return cab + 'Todas las actividades tienen horas. Revisalas y tocá <strong>✓ Validar presupuesto</strong> (abajo): después TaloX redacta solo y te avisa en el muro.';
+    };
+    hint.innerHTML = texto();
+    setInterval(function () { var t = texto(); if (hint.innerHTML !== t) hint.innerHTML = t; }, 1500);
   } else {
     val.className = 'secb';
     val.textContent = 'Volver a validar el presupuesto';
