@@ -607,10 +607,10 @@
     var libera = function () { $('confirmar').disabled = enviada; $('validar').disabled = enviada; };
     post('/com-propuesta-confirmar', armarBody()).then(function (j) {
       if (!(j && j.ok)) { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo guardar.'; libera(); return null; }
-      if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo para poder redactar.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; if (!estructuraLista()) siguientePaso(msg); P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
+      if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo: al validarlo, TaloX redacta la propuesta solo.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; if (!estructuraLista()) siguientePaso(msg); P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
       msg.textContent = 'Validando…';
       return post('/com-propuesta-validar', { propuesta_id: P.id, por: por }).then(function (v) {
-        if (v && v.ok) { msg.className = 'msg ok'; msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Queda como referencia para próximas propuestas.'; P.presupuesto_validado_el = new Date().toISOString(); P.presupuesto_validado_por = por; renderBadge(); var rbn = document.getElementById('redactar'); if (rbn) { rbn.style.display = ''; rbn.scrollIntoView({ block: 'center' }); } msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Ya podés redactar la propuesta: tocá Redactar propuesta.'; }
+        if (v && v.ok) { msg.className = 'msg ok'; msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Queda como referencia para próximas propuestas.'; P.presupuesto_validado_el = new Date().toISOString(); P.presupuesto_validado_por = por; renderBadge(); msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). TaloX sigue solo: redacta la propuesta y te avisa en el muro de TaloX con el enlace al documento. Podés cerrar esta página.'; }
         else { msg.className = 'msg err'; msg.textContent = (v && v.error) || 'No se pudo validar.'; }
         libera();
       });

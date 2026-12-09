@@ -30,11 +30,11 @@
     hint.innerHTML = '<strong>Paso 1 de 3 · Encuadre.</strong> Completá lo de arriba y seguí: después se define el trabajo a realizar y por último el presupuesto.';
   } else if (!presOk) {
     ocultar(red);
-    hint.innerHTML = '<strong>Paso 3 de 3 · Presupuesto.</strong> Ajustá horas y medidas por opción y validá el presupuesto para poder redactar.';
+    hint.innerHTML = '<strong>Paso 3 de 3 · Presupuesto.</strong> Ajustá horas y medidas por opción y validá el presupuesto: al validarlo, TaloX redacta la propuesta solo.';
   } else {
     val.className = 'secb';
     val.textContent = 'Volver a validar el presupuesto';
-    hint.innerHTML = '<strong>Presupuesto validado.</strong> Ya podés redactar la propuesta.';
+    hint.innerHTML = '<strong>Presupuesto validado.</strong> TaloX ya redacta la propuesta y te avisa en el muro con el enlace al documento.';
   }
   if (trabajoOk) conf.textContent = 'Guardar presupuesto';
   pie.insertBefore(hint, pie.firstChild);
