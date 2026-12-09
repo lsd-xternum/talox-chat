@@ -494,7 +494,7 @@
       renderOpciones();
     }).catch(function () { o.ocupada = false; o.msg = 'No se pudo conectar con TaloX. Podés escribir el alcance vos o probar de nuevo.'; renderOpciones(); });
   };
-  var proponer = function (i, paso) {
+  var proponer = function (i, paso, cb) {
     var o = st.op[i];
     if (!st.producto) { o.msg = 'Elegí primero el tipo de propuesta y la propuesta específica.'; renderOpciones(); return; }
     var ls = []; var idx = [];
@@ -514,7 +514,7 @@
     o.ocupada = true; renderOpciones();
     post('/com-propuesta-proponer', { propuesta_id: P.id, lead_gid: st.lead || '', paso: paso, opcion: { numero: i + 1, nombre: o.nombre, alcance: o.alcance, params: o.params }, lineas: ls }).then(function (r) {
       o.ocupada = false;
-      if (!r || !r.ok) { o.msg = 'No se pudo: ' + ((r && r.error) || 'sin respuesta') + ' Probá de nuevo.'; renderOpciones(); return; }
+      if (!r || !r.ok) { o.msg = 'No se pudo: ' + ((r && r.error) || 'sin respuesta') + ' Probá de nuevo.'; renderOpciones(); if (cb) cb(false); return; }
       if (paso === 'actividades') {
         o.lineas = (r.lineas || []).map(function (x) { return { fase: x.fase, actividad: x.actividad, unidad: x.unidad, cantidad: x.cantidad, h: {}, ref: null, auto: false, est: null }; });
         o.supuestos = r.supuestos || []; o.armada = true;
@@ -531,7 +531,8 @@
         o.msg = 'TaloX estimó las horas de ' + n + ' actividades. Es una estimación: revisá y ajustá cada una antes de validar.' + (r.sin_horas ? ' Quedaron ' + r.sin_horas + ' sin horas: completalas vos.' : '');
       }
       renderOpciones();
-    }).catch(function () { o.ocupada = false; o.msg = 'No se pudo conectar con TaloX. Probá de nuevo.'; renderOpciones(); });
+      if (cb) cb(true);
+    }).catch(function () { o.ocupada = false; o.msg = 'No se pudo conectar con TaloX. Probá de nuevo.'; renderOpciones(); if (cb) cb(false); });
   };
   var desdeTrabajo = function (i) {
     var o = st.op[i]; var medidas = {};
@@ -627,6 +628,30 @@
     return r;
   };
   renderBadge(); renderTrabajo(); renderLeads(); renderTipo(); renderN(); renderOpciones();
+  // Al llegar con el trabajo validado, las horas ya vienen propuestas (criterios del flujo 04: referencias de la base y reparto por rol) y se guardan.
+  (function () {
+    if (enviada || P.presupuesto_validado_el || !estructuraLista() || st.n === 0) return;
+    var porEl = $('por'); if (porEl && !porEl.value.trim() && P.solicitante_nombre) porEl.value = P.solicitante_nombre;
+    var pend = [];
+    for (var i = 0; i < st.n; i++) { var o = st.op[i]; if ((o.lineas || []).length && !o.lineas.some(function (l) { return totLinea(l) > 0; })) pend.push(i); }
+    if (!pend.length) return;
+    var k = 0, ok = 0;
+    var fin = function () {
+      var msg = $('estado');
+      if (!ok) { msg.className = 'msg err'; msg.textContent = 'TaloX no pudo proponer las horas. Tocá Estimar horas con TaloX en cada opción.'; return; }
+      if (!$('por').value.trim()) { msg.className = 'msg'; msg.textContent = 'TaloX propuso las horas. Escribí tu nombre y tocá Guardar presupuesto para que queden guardadas.'; return; }
+      post('/com-propuesta-confirmar', armarBody()).then(function (r) {
+        msg.className = (r && r.ok) ? 'msg ok' : 'msg err';
+        msg.textContent = (r && r.ok) ? 'TaloX propuso las horas y las dejó guardadas. Revisalas y ajustalas antes de validar.' : 'TaloX propuso las horas pero no se pudieron guardar: tocá Guardar presupuesto.';
+      }).catch(function () { msg.className = 'msg err'; msg.textContent = 'TaloX propuso las horas pero no se pudieron guardar: tocá Guardar presupuesto.'; });
+    };
+    var sig = function (bien) {
+      if (bien) ok++;
+      if (k >= pend.length) { fin(); return; }
+      proponer(pend[k++], 'horas', sig);
+    };
+    sig(false);
+  })();
   (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enviada && st.n > 0 && st.producto && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
 })();
 window.__ENC_OK__ = (window.__ENC_OK__ || 0) + 1;
