@@ -51,14 +51,14 @@
   var just = function (id) { var j = J[id]; return j && j.texto ? '<span class=meta>' + esc(j.texto) + (j.confianza ? ' (confianza ' + esc(j.confianza) + ')' : '') + '</span>' : ''; };
 
   var cuenta = function (k) { return sel[k].length; };
-  // El equipo tiene un tope por tipo de propuesta; en testimonios y experiencias el maximo es solo lo que TaloX recomienda.
-  var contar = function (k) { var m = maxDe(PIEZA[k]); return cuenta(k) + (m != null ? (k === 'consultores' ? ' de ' + m : ' · TaloX recomienda hasta ' + m) : '') + ' elegidos'; };
-  var sobran = function (k) { var m = maxDe(PIEZA[k]); return k === 'consultores' && m != null && cuenta(k) > m ? cuenta(k) - m : 0; };
+  // En equipo, testimonios y experiencias el maximo es solo lo que TaloX recomienda (el consultor decide).
+  var contar = function (k) { var m = maxDe(PIEZA[k]); return cuenta(k) + (m != null ? ' · TaloX recomienda hasta ' + m : '') + ' elegidos'; };
+  var sobran = function () { return 0; };
 
   var hay = function (k) { return on(PIEZA[k]); };
 
   var bloqueEquipo = function () {
-    var h = '<div class=sec><h2>Equipo con roles <span class=meta style=display:inline>(' + contar('consultores') + ')</span></h2><p class=ayuda>Elegí quiénes integran el equipo y el rol de cada uno en esta propuesta. El orden de la lista es el orden en el documento.</p>';
+    var h = '<div class=sec><h2>Equipo con roles <span class=meta style=display:inline>(' + contar('consultores') + ')</span></h2><p class=ayuda>Elegí quiénes integran el equipo y el rol de cada uno en esta propuesta. El orden de la lista es el orden en el documento. TaloX recomienda hasta ' + (maxDe('equipo') || 3) + ' personas para este tipo de propuesta; el consultor decide cuántas y quiénes.</p>';
     if (!sel.consultores.length) h += '<div class=aviso>Todavía no hay nadie elegido.</div>';
     sel.consultores.forEach(function (s, i) {
       var c = buscar(M.consultores, s.id); if (!c) return;
