@@ -5,6 +5,7 @@
   var CATS = D.categorias || [];
   var TIPOS = D.tipos || [];
   var BASES = D.bases || [];
+  function baseCodigo() { for (var i = 0; i < BASES.length; i++) { if (BASES[i].tipo === st.tipo) return BASES[i].codigo; } return ''; }
   var ESTR = window.__ESTR__ || null;
   var estructuraLista = function () { return !!(ESTR && ESTR.validada_el && (ESTR.etapas || []).length); };
   if (estructuraLista()) {
@@ -60,7 +61,7 @@
     if (i < 0 || i > 2) return;
     var h = {};
     Object.keys(l.horas_categorias || {}).forEach(function (k) { h[k] = Number(l.horas_categorias[k]) || 0; });
-    var ref = refDe(st.producto, l.actividad, l.unidad);
+    var ref = refDe(st.producto || baseCodigo(), l.actividad, l.unidad);
     st.op[i].lineas.push({ fase: l.fase || '', actividad: l.actividad || '', unidad: l.unidad || '', cantidad: l.cantidad == null ? '' : Number(l.cantidad), h: h, ref: ref, auto: false });
   });
 
@@ -294,9 +295,8 @@
   var renderLeads = function () {
     var h = '';
     if (!D.leads.length) {
-      h = '<p class=ayuda>Este cliente no tiene leads abiertos en el espejo. Podés continuar sin lead.</p>';
+      h = '<p class=ayuda>Este cliente no tiene leads abiertos en Asana. TaloX arma la propuesta a partir del lead y del llamado: creá el lead en Asana, esperá a que se sincronice y volvé a abrir esta pantalla.</p>';
     } else {
-      h += '<label class=op><input type=radio name=lead value=' + Q + Q + (st.lead === '' ? ' checked' : '') + '> Sin lead</label>';
       D.leads.forEach(function (l) {
         h += '<label class=op><input type=radio name=lead' + at('value', l.gid) + (st.lead === l.gid ? ' checked' : '') + '> <strong>' + esc(l.nombre) + '</strong><span class=meta>' + esc(l.seccion || '') + (l.estado_lead ? ' · ' + esc(l.estado_lead) : '') + (l.valor_esperado ? ' · valor esperado ' + esc(l.valor_esperado) : '') + '</span></label>';
       });
@@ -322,6 +322,18 @@
         if (p.propuesta_tipo === st.tipo) s += '<option' + at('value', p.codigo) + (p.codigo === st.producto ? ' selected' : '') + '>' + esc(p.nombre) + '</option>';
       });
       s += '</select>';
+    }
+    var AJ = D.bases_ajuste || [];
+    var base = (D.propuesta && D.propuesta.propuesta_base_id) || P.propuesta_base_id || '';
+    if (base) {
+      var bt = ''; AJ.forEach(function (b) { if (b.id === base) bt = b.titulo || ''; });
+      s += '<div class=okb>Esta propuesta es un <strong>ajuste</strong> de una propuesta ya enviada' + (bt ? ': ' + esc(bt) : '') + '. El documento nuevo lleva “ajustada” en el nombre.</div>';
+    } else if (AJ.length) {
+      s += '<p class=ayuda>¿Es un ajuste de una propuesta ya enviada a este lead? Si lo es, TaloX parte de su tipo, presupuesto, trabajo a realizar y antecedentes, y el documento nuevo lleva “ajustada” en el nombre.</p>';
+      s += '<label class=op><input type=radio name=ajuste value=' + Q + Q + ' checked> No, es una propuesta nueva</label>';
+      AJ.forEach(function (b) {
+        s += '<label class=op><input type=radio name=ajuste' + at('value', b.id) + '> <strong>Sí, ajusto: ' + esc(b.titulo || 'propuesta') + '</strong><span class=meta>' + esc(String(b.fecha || '').slice(0, 10)) + '</span></label>';
+      });
     }
     $('especifica').innerHTML = s;
   };
@@ -417,6 +429,15 @@
     var t = e.target;
     if (t.name === 'lead') { st.lead = t.value; renderDetalle(); }
     else if (t.name === 'nop') { st.n = +t.value; renderOpciones(); }
+    else if (t.name === 'ajuste') {
+      if (t.value === '') return;
+      if (!window.confirm('Esto reemplaza el tipo, el presupuesto, el trabajo a realizar y los antecedentes de esta propuesta por los de la ya enviada, para que los ajustes. ¿Seguimos?')) { renderTipo(); return; }
+      var m = $('estado'); m.className = 'msg'; m.textContent = 'Copiando la propuesta enviada…';
+      post('/com-propuesta-confirmar', { propuesta_id: P.id, ajustar_de: t.value }).then(function (r) {
+        if (!(r && r.ok)) { m.className = 'msg err'; m.textContent = (r && r.error) || 'No se pudo copiar la propuesta.'; renderTipo(); return; }
+        window.location.reload();
+      }).catch(function () { m.className = 'msg err'; m.textContent = 'No se pudo conectar con TaloX.'; renderTipo(); });
+    }
     else if (t.name === 'tipo') {
       st.tipo = t.value; st.producto = '';
       reiniciarOpciones(); renderTipo(); renderOpciones();
@@ -484,7 +505,7 @@
 
   var proponerAlcance = function (i, auto) {
     var o = st.op[i];
-    if (!st.producto) { if (!auto) { o.msg = 'Elegí primero el tipo de propuesta y la propuesta específica.'; renderOpciones(); } return; }
+    if (!(st.producto || baseCodigo())) { if (!auto) { o.msg = 'Elegí primero el tipo de propuesta.'; renderOpciones(); } return; }
     var act = String(o.alcance || '').trim();
     if (!auto && act !== '' && act.indexOf('Contempla todos') !== 0 && !window.confirm('Esto reemplaza el alcance escrito de esta opción. ¿Seguimos?')) return;
     o.msg = 'TaloX está armando el alcance a partir del lead… Puede tardar un minuto; no cierres la página.';
@@ -499,7 +520,7 @@
   };
   var proponer = function (i, paso, cb) {
     var o = st.op[i];
-    if (!st.producto) { o.msg = 'Elegí primero el tipo de propuesta y la propuesta específica.'; renderOpciones(); return; }
+    if (!(st.producto || baseCodigo())) { o.msg = 'Elegí primero el tipo de propuesta.'; renderOpciones(); return; }
     var ls = []; var idx = [];
     o.lineas.forEach(function (l, k) {
       if (String(l.actividad || '').trim() === '') return;
@@ -655,6 +676,6 @@
     };
     sig(false);
   })();
-  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enviada && st.n > 0 && st.producto && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
+  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enviada && st.n > 0 && (st.producto || baseCodigo()) && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
 })();
 window.__ENC_OK__ = (window.__ENC_OK__ || 0) + 1;
