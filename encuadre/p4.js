@@ -38,6 +38,10 @@
       var f = window.__PRES_FALTA__ ? window.__PRES_FALTA__() : null;
       var cab = '<strong>Paso 3 de 3 · Presupuesto.</strong> ';
       if (!f || f.opciones === 0) return cab + 'Esta propuesta va sin precio. Tocá <strong>✓ Validar presupuesto</strong> (abajo): después TaloX redacta solo.';
+      if (f.nuevo) {
+        if (!f.baseVal) return cab + (f.baseSinHoras > 0 ? '<strong>Falta cargar horas en ' + f.baseSinHoras + ' actividades del presupuesto base.</strong> Tocá <strong>Estimar horas con TaloX</strong> (tarda un minuto) o escribilas a mano. Cuando no quede ninguna en cero, tocá <strong>✓ Validar presupuesto base</strong> (dentro del presupuesto base): después definís las opciones.' : 'Revisá el presupuesto base y tocá <strong>✓ Validar presupuesto base</strong> (dentro del presupuesto base): después definís las opciones.');
+        return cab + 'Presupuesto base validado. Definí las opciones (valores de las medidas y bloques que entran) y tocá <strong>✓ Validar presupuesto</strong> (abajo): después TaloX redacta solo y te avisa en el muro.';
+      }
       if (f.sinHoras > 0) {
         var ops = []; f.porOpcion.forEach(function (c, i) { if (c > 0) ops.push('opción ' + (i + 1) + ': ' + c); });
         return cab + '<strong>Falta cargar horas en ' + f.sinHoras + ' actividades (' + ops.join(' · ') + ').</strong> Tocá <strong>Estimar horas con TaloX</strong> en cada opción (tarda un minuto) o escribilas a mano. Cuando no quede ninguna en cero, tocá <strong>✓ Validar presupuesto</strong>.';
