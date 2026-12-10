@@ -24,6 +24,27 @@
     if (D.revisada && !ok) { ok = document.createElement('div'); ok.id = 'okf'; ok.className = 'okb'; ok.textContent = 'Ya confirmaste las fuentes. Podés ajustarlas y volver a confirmar.'; $('fuentes').parentNode.insertBefore(ok, $('fuentes')); }
     $('conffuentes').textContent = D.revisada ? 'Volver a confirmar fuentes' : '✓ Confirmar fuentes';
   };
+  var pantallaHecho = function () {
+    var tj = document.querySelector('.tarjeta'), pie = document.querySelector('.pie');
+    var h = $('hecho');
+    if (!h) { h = document.createElement('div'); h.id = 'hecho'; tj.parentNode.insertBefore(h, tj); }
+    var inc = F.filter(function (f) { return f.estado === 'ok' && f.incluir !== false; });
+    var lista = inc.map(function (f) { return '<li>' + esc(f.nombre) + '</li>'; }).join('');
+    h.innerHTML = '<div style=' + Q + 'text-align:center;padding:56px 24px 40px' + Q + '><div style=' + Q + 'width:64px;height:64px;border-radius:50%;background:#3d6650;color:#fff;font-size:34px;line-height:64px;margin:0 auto 18px' + Q + '>✓</div>' +
+      '<h2 style=' + Q + 'font-size:22px;margin:0 0 8px' + Q + '>Fuentes confirmadas</h2>' +
+      '<p style=' + Q + 'max-width:560px;margin:10px auto 0;line-height:1.6;font-size:15px' + Q + '>TaloX sigue con el próximo paso y te avisa en el muro. Podés cerrar esta página.</p>' +
+      (lista ? '<div style=' + Q + 'max-width:560px;margin:22px auto 0;text-align:left' + Q + '><strong>Se consideran para armar la propuesta (' + inc.length + '):</strong><ul style=' + Q + 'margin:8px 0 0 18px;line-height:1.7' + Q + '>' + lista + '</ul></div>' : '') +
+      ($('fnota').value ? '<div style=' + Q + 'max-width:560px;margin:14px auto 0;text-align:left' + Q + '><strong>Tu nota:</strong> ' + esc($('fnota').value) + '</div>' : '') +
+      '<p style=' + Q + 'margin-top:26px' + Q + '><button type=button class=secb data-act=reabrir>Cambiar las fuentes</button></p></div>';
+    h.style.display = ''; tj.style.display = 'none'; if (pie) pie.style.display = 'none';
+    window.scrollTo(0, 0);
+  };
+  var reabrir = function () {
+    var h = $('hecho'), pie = document.querySelector('.pie');
+    if (h) h.style.display = 'none';
+    document.querySelector('.tarjeta').style.display = ''; if (pie) pie.style.display = '';
+    confirmado = false; $('conffuentes').disabled = false; $('estado').textContent = '';
+  };
   var buscar = function (forzar) {
     var m = $('festado'); buscando = true; pintar();
     m.className = 'msg'; m.textContent = 'Buscando y leyendo documentos… puede tardar uno o dos minutos; no cierres la página.';
@@ -43,7 +64,7 @@
     });
     $('conffuentes').disabled = true; msg.textContent = 'Guardando…';
     post('/com-propuesta-confirmar', { solo_fuentes: true, propuesta_id: D.propuesta_id, fuentes: filas, fuentes_nota: $('fnota').value, fuentes_revisadas: true }).then(function (j) {
-      if (j && j.ok) { msg.className = 'msg ok'; msg.textContent = 'Fuentes confirmadas. TaloX te avisa en el muro cuando siga el próximo paso.'; D.revisada = true; confirmado = true; pintar(); setTimeout(function () { $('conffuentes').disabled = false; }, 4000); }
+      if (j && j.ok) { msg.className = 'msg ok'; msg.textContent = 'Fuentes confirmadas. TaloX te avisa en el muro cuando siga el próximo paso.'; D.revisada = true; confirmado = true; F.forEach(function (f, i) { f.incluir = filas[i].incluir; }); pintar(); $('conffuentes').disabled = false; pantallaHecho(); }
       else { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo guardar.'; $('conffuentes').disabled = false; }
     }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; $('conffuentes').disabled = false; });
   };
@@ -54,9 +75,11 @@
     var a = e.target.dataset && e.target.dataset.act;
     if (a === 'buscarf') buscar(true);
     else if (a === 'conffuentes') confirmar();
+    else if (a === 'reabrir') reabrir();
   });
   $('fnota').value = D.nota || '';
   pintar();
+  if (D.revisada && F.length) pantallaHecho();
   if (!F.length && D.lead_gid && location.search.indexOf('buscado=1') < 0) buscar(false);
   var cargarAviso = function (listo) {
     if (window.TaloXAviso) { listo(); return; }
