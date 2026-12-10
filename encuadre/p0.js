@@ -485,7 +485,7 @@
         CATS.forEach(function (c) { var v = num(l.h[c.codigo]); if (v > 0) hc[c.codigo] = v; });
         ls.push({ fase: l.fase || '', actividad: l.actividad.trim(), unidad: l.unidad || '', cantidad: l.cantidad === '' ? null : num(l.cantidad), horas_categorias: hc });
       });
-      ops.push({ numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: o.params, lineas: ls });
+      var opb = { numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: o.params }; if (estructuraLista() || P.presupuesto_validado_el) opb.lineas = ls; ops.push(opb);
     }
     return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, opciones: ops, por: por };
   };
@@ -667,7 +667,10 @@
     for (var i = 0; i < st.n; i++) { var c = 0; (st.op[i].lineas || []).forEach(function (l) { if (String(l.actividad || '').trim() !== '' && totLinea(l) <= 0) c++; }); r.porOpcion.push(c); r.sinHoras += c; }
     return r;
   };
-  renderBadge(); renderTrabajo(); renderLeads(); renderTipo(); renderN(); renderOpciones();
+  // Encuadre (antes de validar el trabajo): no se piden opciones, actividades ni horas; eso va con el presupuesto, al final.
+  var enEncuadre = !estructuraLista() && !P.presupuesto_validado_el;
+  renderBadge(); renderTrabajo(); renderLeads(); renderTipo();
+  if (!enEncuadre) { renderN(); renderOpciones(); }
   // Al llegar con el trabajo validado, las horas ya vienen propuestas (criterios del flujo 04: referencias de la base y reparto por rol) y se guardan.
   (function () {
     if (enviada || P.presupuesto_validado_el || !estructuraLista() || st.n === 0) return;
@@ -692,6 +695,6 @@
     };
     sig(false);
   })();
-  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enviada && st.n > 0 && (st.producto || baseCodigo()) && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
+  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enEncuadre && !enviada && st.n > 0 && (st.producto || baseCodigo()) && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
 })();
 window.__ENC_OK__ = (window.__ENC_OK__ || 0) + 1;

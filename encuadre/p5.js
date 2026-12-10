@@ -3,8 +3,16 @@
   var P = D.propuesta || {};
   var E = window.__ESTR__ || null;
   var trabajoOk = !!(E && E.validada_el && (E.etapas || []).length);
-  if (!trabajoOk && !P.presupuesto_validado_el) return;
   var secs = document.querySelectorAll('.sec');
+  if (!trabajoOk && !P.presupuesto_validado_el) {
+    // Paso 1 (encuadre): las opciones y el presupuesto se piden recién después de definir el trabajo.
+    for (var q = 0; q < secs.length; q++) {
+      var nq = secs[q].querySelector('h2 .num'); var vq = nq ? nq.textContent.trim() : '';
+      if (vq === '3' || vq === '4') secs[q].style.display = 'none';
+      else if (vq === '5') nq.textContent = '3';
+    }
+    return;
+  }
   var s1 = null, s2 = null, s3 = null;
   for (var k = 0; k < secs.length; k++) {
     var n = secs[k].querySelector('h2 .num');
