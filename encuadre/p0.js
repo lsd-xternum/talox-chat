@@ -410,6 +410,7 @@
     var t = e.target; var d = t.dataset;
     if (d.o === undefined) return;
     var i = +d.o; var o = st.op[i];
+    if (window.__PRES_INPUT__ && window.__PRES_INPUT__(i, d, t)) return;
     if (d.p !== undefined) {
       o.params[d.p] = t.value;
       o.lineas.forEach(function (l, j) { if (l.ref && l.auto) { recalcular(l, o); pintarLinea(i, j); } });
@@ -496,13 +497,14 @@
     var por = $('por').value.trim(); var ops = [];
     for (var i = 0; i < st.n; i++) {
       var o = st.op[i]; var ls = [];
+      if (estructuraLista() && baseVal) derivar(i);
       o.lineas.forEach(function (l) {
         if (String(l.actividad || '').trim() === '') return;
         var hc = {};
         CATS.forEach(function (c) { var v = num(l.h[c.codigo]); if (v > 0) hc[c.codigo] = v; });
         ls.push({ fase: l.fase || '', actividad: l.actividad.trim(), unidad: l.unidad || '', cantidad: l.cantidad === '' ? null : num(l.cantidad), horas_categorias: hc });
       });
-      var opb = { numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: o.params }; if (estructuraLista() || P.presupuesto_validado_el) opb.lineas = ls; ops.push(opb);
+      var opb = { numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: (estructuraLista() ? paramsGuardar(i) : o.params) }; if (estructuraLista() || P.presupuesto_validado_el) opb.lineas = ls; ops.push(opb);
     }
     return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, servicio_base: st.base || '', opciones: ops, por: por };
   };
@@ -524,14 +526,14 @@
     var o = st.op[i];
     if (!(st.producto || baseCodigo())) { if (!auto) { o.msg = 'Elegí primero el tipo de propuesta.'; renderOpciones(); } return; }
     var act = String(o.alcance || '').trim();
-    if (!auto && act !== '' && act.indexOf('Contempla todos') !== 0 && !window.confirm('Esto reemplaza el alcance escrito de esta opción. ¿Seguimos?')) return;
+    if (!auto && act !== '' && act.indexOf('Contempla todos') !== 0 && !o.alcAuto && !window.confirm('Esto reemplaza el alcance escrito de esta opción. ¿Seguimos?')) return;
     o.msg = 'TaloX está armando el alcance a partir del lead… Puede tardar un minuto; no cierres la página.';
     o.ocupada = true; renderOpciones();
-    post('/com-propuesta-proponer', { propuesta_id: P.id, lead_gid: st.lead || '', paso: 'alcance', opcion: { numero: i + 1, nombre: o.nombre, alcance: o.alcance, params: o.params }, lineas: [] }).then(function (r) {
+    post('/com-propuesta-proponer', { propuesta_id: P.id, lead_gid: st.lead || '', paso: 'alcance', opcion: { numero: i + 1, nombre: o.nombre, alcance: o.alcance, params: o.params }, lineas: [], inclusion: (estructuraLista() ? inclusionDe(i) : undefined) }).then(function (r) {
       o.ocupada = false;
       if (!r || !r.ok) { o.msg = 'No se pudo armar el alcance: ' + ((r && r.error) || 'sin respuesta') + ' Podés escribirlo vos o probar de nuevo.'; renderOpciones(); return; }
-      o.alcance = r.alcance;
-      o.msg = 'TaloX armó este alcance a partir del lead, con los entregables y las cantidades que figuran en el pedido. Revisalo y editalo si hace falta; las actividades se proponen a partir de él.';
+      o.alcance = r.alcance; o.alcAuto = false;
+      o.msg = estructuraLista() ? 'TaloX redactó el resumen a partir de los bloques y las medidas de esta opción. Revisalo y editalo si hace falta.' : 'TaloX armó este alcance a partir del lead, con los entregables y las cantidades que figuran en el pedido. Revisalo y editalo si hace falta; las actividades se proponen a partir de él.';
       renderOpciones();
     }).catch(function () { o.ocupada = false; o.msg = 'No se pudo conectar con TaloX. Podés escribir el alcance vos o probar de nuevo.'; renderOpciones(); });
   };
@@ -648,9 +650,11 @@
         if (!st.op[i].lineas.length) { msg.className = 'msg err'; msg.textContent = 'Opción ' + (i + 1) + ' no tiene actividades.'; return; }
       }
     }
+    if (validar && estructuraLista() && st.n > 0 && !baseVal) { msg.className = 'msg err'; msg.textContent = 'Primero validá el presupuesto base (arriba, dentro del presupuesto base).'; return; }
     $('confirmar').disabled = true; $('validar').disabled = true; msg.textContent = 'Guardando…';
     var libera = function () { $('confirmar').disabled = enviada; $('validar').disabled = enviada; };
-    post('/com-propuesta-confirmar', armarBody()).then(function (j) {
+    var antes = (estructuraLista() && st.n > 0 && !baseVal && st.op[BI].lineas.length) ? guardarBaseBorrador() : Promise.resolve({ ok: true });
+    antes.then(function (jb) { return (jb && jb.ok) ? post('/com-propuesta-confirmar', armarBody()) : jb; }).then(function (j) {
       if (!(j && j.ok)) { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo guardar.'; libera(); return null; }
       if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo: al validarlo, TaloX redacta la propuesta solo.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; if (!estructuraLista()) siguientePaso(msg); P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
       msg.textContent = 'Validando…';
@@ -687,13 +691,252 @@
     for (var i = 0; i < st.n; i++) { var c = 0; (st.op[i].lineas || []).forEach(function (l) { if (String(l.actividad || '').trim() !== '' && totLinea(l) <= 0) c++; }); r.porOpcion.push(c); r.sinHoras += c; }
     return r;
   };
+  // ===== Presupuesto base + opciones derivadas (con el trabajo validado) =====
+  // El base se arma con todo el trabajo validado y se valida primero. Cada opcion cambia solo los valores de las medidas y los bloques que entran;
+  // las lineas de cada opcion se derivan del base (horas por unidad del base x cantidad de la opcion). Sin modelo.
+  var BI = 3;
+  [0, 1, 2].forEach(function (k) { var o = st.op[k]; o.excl = {}; var ex = o.params && o.params._excluidos; if (Array.isArray(ex)) ex.forEach(function (f) { o.excl[f] = true; }); if (o.params) delete o.params._excluidos; });
+  st.op[BI] = nuevaOp();
+  var BP = window.__BASEPRES__ || { lineas: [], validado_el: null, validado_por: '' };
+  var baseVal = !!BP.validado_el;
+  var medidasEstr = function () { return (ESTR && ESTR.parametros) || []; };
+  var medidaDeUnidad = function (u) { var r = null; if (norm(u) === 'actividad') return null; medidasEstr().forEach(function (m) { if (norm(m.unidad) === norm(u)) r = m; }); return r; };
+  var clonarLinea = function (l) { var h = {}; Object.keys(l.h || {}).forEach(function (k) { h[k] = l.h[k]; }); return { fase: l.fase, actividad: l.actividad, unidad: l.unidad, cantidad: l.cantidad, h: h, ref: null, auto: false, est: l.est || null }; };
+  var cargarBase = function () {
+    var b = st.op[BI]; b.params = {};
+    if ((BP.lineas || []).length) {
+      b.lineas = BP.lineas.map(function (l) {
+        var h = {}; Object.keys(l.horas_categorias || {}).forEach(function (k) { h[k] = Number(l.horas_categorias[k]) || 0; });
+        return { fase: l.fase || '', actividad: l.actividad || '', unidad: l.unidad || '', cantidad: l.cantidad == null ? '' : Number(l.cantidad), h: h, ref: null, auto: false, est: null };
+      });
+      b.armada = true;
+    } else if (P.presupuesto_validado_el && st.op[0].lineas.length) {
+      b.lineas = st.op[0].lineas.map(clonarLinea); b.armada = true; baseVal = true; BP.validado_por = P.presupuesto_validado_por || '';
+    } else { desdeTrabajo(BI); b.params = {}; }
+    medidasEstr().forEach(function (m) {
+      var v = null; b.lineas.forEach(function (l) { if (v === null && norm(l.unidad) === norm(m.unidad) && num(l.cantidad) > 0) v = num(l.cantidad); });
+      b.params[m.codigo] = v !== null ? v : (m.valor == null ? '' : m.valor);
+    });
+    b.alcance = '';
+  };
+  var baseParam = function (m) { var v = st.op[BI].params[m.codigo]; return (v === undefined || v === null) ? '' : v; };
+  var fasesBase = function () { var r = []; st.op[BI].lineas.forEach(function (l) { var f = String(l.fase || '').trim(); if (f && r.indexOf(f) < 0) r.push(f); }); return r; };
+  var derivar = function (i) {
+    var o = st.op[i]; var b = st.op[BI]; var ex = o.excl || {}; o.lineas = [];
+    b.lineas.forEach(function (l) {
+      var f = String(l.fase || '').trim();
+      if (ex[f] || String(l.actividad || '').trim() === '') return;
+      var m = medidaDeUnidad(l.unidad); var c0 = num(l.cantidad); var q = c0;
+      if (m) { var v = o.params[m.codigo]; q = (v === undefined || v === null || v === '') ? num(baseParam(m)) : num(v); }
+      if (!(q > 0)) return;
+      var h = {};
+      CATS.forEach(function (c) { var t = num(l.h[c.codigo]); if (t > 0) { var x = r5((c0 > 0 ? t / c0 : t) * q); if (x > 0) h[c.codigo] = x; } });
+      o.lineas.push({ fase: f, actividad: l.actividad, unidad: l.unidad, cantidad: q, h: h, ref: null, auto: false, est: null });
+    });
+  };
+  var porBloque = function (i) {
+    var o = st.op[i]; var ex = o.excl || {}; var rows = [];
+    fasesBase().forEach(function (f) {
+      var th = 0; var monto = 0; var n = 0;
+      o.lineas.forEach(function (l) { if (String(l.fase || '').trim() === f) { n++; CATS.forEach(function (c) { var v = num(l.h[c.codigo]); th += v; monto += v * (Number(c.valor_hora) || 0); }); } });
+      rows.push({ fase: f, incluido: !ex[f] && n > 0, excluido: !!ex[f], horas: th, monto: monto });
+    });
+    return rows;
+  };
+  var resumenLocal = function (i) {
+    var o = st.op[i]; var NLL = String.fromCharCode(10); var rows = porBloque(i);
+    var inc = rows.filter(function (r) { return r.incluido; }).map(function (r) { return r.fase; });
+    var exc = rows.filter(function (r) { return !r.incluido; }).map(function (r) { return r.fase; });
+    var L = ['Incluye: ' + (inc.join('; ') || 'ningún bloque') + '.'];
+    if (exc.length) L.push('No incluye: ' + exc.join('; ') + '.');
+    var med = [];
+    medidasEstr().forEach(function (m) {
+      var usa = o.lineas.some(function (l) { return norm(l.unidad) === norm(m.unidad); });
+      if (!usa) return;
+      var v = o.params[m.codigo]; if (v === undefined || v === '') v = baseParam(m);
+      if (num(v) > 0) med.push(m.etiqueta + ': ' + num(v));
+    });
+    if (med.length) L.push('Dimensionamiento: ' + med.join('; ') + '.');
+    return L.join(NLL);
+  };
+  var sincAlcance = function (i) {
+    var o = st.op[i];
+    if (o.alcAuto === undefined) o.alcAuto = !String(o.alcance || '').trim() || String(o.alcance).indexOf('El trabajo se organiza en') === 0 || String(o.alcance).indexOf('Contempla todos') === 0;
+    if (o.alcAuto) o.alcance = resumenLocal(i);
+  };
+  var paramsGuardar = function (i) {
+    var o = st.op[i]; var r = {};
+    medidasEstr().forEach(function (m) { var v = o.params[m.codigo]; r[m.codigo] = (v === undefined || v === '') ? baseParam(m) : v; });
+    r._excluidos = Object.keys(o.excl || {}).filter(function (k) { return o.excl[k]; });
+    return r;
+  };
+  var lineasBase = function () {
+    var ls = [];
+    st.op[BI].lineas.forEach(function (l) {
+      if (String(l.actividad || '').trim() === '') return;
+      var hc = {}; CATS.forEach(function (c) { var v = num(l.h[c.codigo]); if (v > 0) hc[c.codigo] = v; });
+      ls.push({ fase: l.fase || '', actividad: String(l.actividad).trim(), unidad: l.unidad || '', cantidad: l.cantidad === '' ? null : num(l.cantidad), horas_categorias: hc });
+    });
+    return ls;
+  };
+  var inclusionDe = function (i) {
+    var o = st.op[i]; var rows = porBloque(i); var E = window.__ESTR__ || {};
+    var ents = function (f) { var r = []; (E.etapas || []).forEach(function (e) { if (String(e.nombre || '').trim() === f) r = (e.entregables || []).map(function (x) { return String(x); }); }); return r; };
+    var med = [];
+    medidasEstr().forEach(function (m) {
+      var v = o.params[m.codigo]; if (v === undefined || v === '') v = baseParam(m);
+      med.push({ etiqueta: m.etiqueta, unidad: m.unidad, valor: num(v), valor_base: num(baseParam(m)) });
+    });
+    return {
+      incluidos: rows.filter(function (r) { return r.incluido; }).map(function (r) { return { bloque: r.fase, entregables: ents(r.fase) }; }),
+      excluidos: rows.filter(function (r) { return !r.incluido; }).map(function (r) { return r.fase; }),
+      medidas: med
+    };
+  };
+  var htmlMedidas = function (i) {
+    var o = st.op[i]; var h = '';
+    medidasEstr().forEach(function (m) {
+      var n = 0; st.op[BI].lineas.forEach(function (l) { if (norm(l.unidad) === norm(m.unidad)) n++; });
+      var v = i === BI ? baseParam(m) : ((o.params[m.codigo] === undefined || o.params[m.codigo] === '') ? baseParam(m) : o.params[m.codigo]);
+      h += '<label class=par>' + esc(m.etiqueta) + ' (se mide en: ' + esc(m.unidad) + ')<input type=number step=any min=0' + at('data-o', i) + at('data-p', m.codigo) + at('value', v) + '><span class=pex>' + (i === BI ? 'Valor del presupuesto base. Afecta a ' + n + (n === 1 ? ' actividad' : ' actividades') + '.' : 'En el base: ' + esc(baseParam(m)) + '. Poné otro valor, o 0 si esta opción no lo incluye.') + '</span></label>';
+    });
+    return h;
+  };
+  var htmlBloquesOp = function (i) {
+    var o = st.op[i]; var ex = o.excl || {}; var h = '<div class=bloques>';
+    fasesBase().forEach(function (f) { h += '<label class=op><input type=checkbox' + at('data-excl', i) + at('data-f', f) + (ex[f] ? '' : ' checked') + '> <strong>' + esc(f) + '</strong></label>'; });
+    return h + '</div>';
+  };
+  var htmlTablaBloques = function (i) {
+    var rows = porBloque(i); var tot = 0; var monto = 0;
+    var h = '<div class=scroll><table class=tabla><thead><tr><th>Bloque</th><th>Horas</th><th>Monto a tarifa vigente</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      tot += r.horas; monto += r.monto;
+      h += '<tr' + (r.incluido ? '' : ' style=' + Q + 'opacity:.55' + Q) + '><td>' + esc(r.fase) + (r.incluido ? '' : ' <span class=cdet>· no incluido</span>') + '</td><td class=tl>' + (f1(r.horas) || '0') + '</td><td class=tl>' + money(r.monto) + '</td></tr>';
+    });
+    h += '<tr class=tot><td>Total</td><td class=tl>' + (f1(tot) || '0') + '</td><td class=tl>' + money(monto) + '</td></tr></tbody></table></div>';
+    return h;
+  };
+  var repintarOpcion = function (i) {
+    var o = st.op[i]; derivar(i); sincAlcance(i);
+    var t = $('optab-' + i); if (t) t.innerHTML = htmlTablaBloques(i);
+    var a = document.querySelector('textarea[data-o=' + Q + i + Q + '][data-k=' + Q + 'alcance' + Q + ']'); if (a && o.alcAuto) a.value = o.alcance;
+  };
+  var htmlPanelBase = function () {
+    var b = st.op[BI]; var h = '<div class=opcion><h3>Presupuesto base</h3>';
+    h += '<p class=ayuda>Es el presupuesto de todo el trabajo validado: todos los bloques y los valores de las medidas que definiste. Ajustá las horas, las medidas y las actividades y validalo. De él salen las opciones: cada una cambia solo los valores de las medidas y los bloques que incluye.</p>';
+    if (baseVal) {
+      var tot = 0; var monto = 0; b.lineas.forEach(function (l) { CATS.forEach(function (c) { var v = num(l.h[c.codigo]); tot += v; monto += v * (Number(c.valor_hora) || 0); }); });
+      h += '<div class=okb>Presupuesto base validado por ' + esc(BP.validado_por || '') + ': ' + b.lineas.length + ' actividades, ' + (f1(tot) || '0') + ' horas, ' + money(monto) + ' a tarifa vigente. <button type=button class=secb data-act=reabrirbase' + (enviada ? ' disabled' : '') + '>Reabrir el presupuesto base</button></div>';
+      return h + '</div>';
+    }
+    h += '<p class=ayuda><strong>Medidas que hacen variar las horas.</strong> Las actividades que se miden en esa unidad multiplican sus horas por el valor; al cambiarlo se recalculan.</p>' + htmlMedidas(BI);
+    if (b.msg) h += b.ocupada ? '<div class=pens><span class=spin></span><span>' + esc(b.msg) + '</span></div>' : '<div class=resmsg>' + esc(b.msg) + '</div>';
+    h += barraBase(BI) + tablaOpcion(BI);
+    h += '<div class=bar><button type=button class=boton data-act=validarbase' + (b.ocupada || enviada ? ' disabled' : '') + '>✓ Validar presupuesto base</button><span class=ayuda>Escribí tu nombre (abajo) y validá: después aparecen las opciones.</span></div>';
+    return h + '</div>';
+  };
+  var htmlOpcion = function (i) {
+    var o = st.op[i]; derivar(i); sincAlcance(i);
+    var h = '<div class=opcion><h3>Opción ' + (i + 1) + '</h3>';
+    h += '<input type=text' + at('data-o', i) + at('data-k', 'nombre') + at('placeholder', 'Nombre (ej. Básica, Ampliada)') + at('value', o.nombre) + '>';
+    h += '<p class=ayuda><strong>Qué cambia en esta opción.</strong> Solo dos cosas: los valores de las medidas y qué bloques entran. Las horas y las actividades salen del presupuesto base.</p>';
+    h += htmlMedidas(i) + '<label class=etq>Bloques incluidos</label>' + htmlBloquesOp(i);
+    h += '<label class=etq>Totales por bloque</label><div id=' + Q + 'optab-' + i + Q + '>' + htmlTablaBloques(i) + '</div>';
+    h += '<label class=etq>Resumen de lo incluido y lo excluido <span class=pex>Es el texto que aparece en la propuesta bajo el nombre de esta opción. Se arma solo con tus definiciones; podés editarlo o pedirle a TaloX que lo redacte.</span></label>';
+    h += '<textarea rows=5' + at('data-o', i) + at('data-k', 'alcance') + '>' + esc(o.alcance) + '</textarea>';
+    h += '<div class=bar><button type=button class=secb data-act=resumen' + at('data-o', i) + (o.ocupada || enviada ? ' disabled' : '') + '>Redactar el resumen con TaloX</button></div>';
+    if (o.msg) h += o.ocupada ? '<div class=pens><span class=spin></span><span>' + esc(o.msg) + '</span></div>' : '<div class=resmsg>' + esc(o.msg) + '</div>';
+    return h + '</div>';
+  };
+  var renderOpcionesViejo = renderOpciones;
+  var renderOpciones = function () {
+    if (!estructuraLista()) return renderOpcionesViejo();
+    var p = prod();
+    var secN = $('nop') ? $('nop').parentNode : null;
+    if (!p) { $('opciones').innerHTML = '<p class=ayuda>Elegí primero el tipo de propuesta.</p>'; return; }
+    if (!st.op[BI].armada) cargarBase();
+    var tit = $('opciones').parentNode.querySelector('h2');
+    if (tit && tit.lastChild && tit.lastChild.nodeType === 3) tit.lastChild.nodeValue = 'Presupuesto base y opciones';
+    var h = '';
+    if (st.n === 0) h += '<p class=aviso>Sin precio: propuesta de validación de entendimiento y alcance.</p>';
+    else {
+      h += htmlPanelBase();
+      if (!baseVal) h += '<p class=aviso>Las opciones se definen después de validar el presupuesto base.</p>';
+      else for (var i = 0; i < st.n; i++) h += htmlOpcion(i);
+    }
+    $('opciones').innerHTML = h;
+    if (secN) secN.style.display = (st.n === 0 || baseVal) ? '' : 'none';
+  };
+
+  window.__PRES_INPUT__ = function (i, d, t) {
+    if (!estructuraLista() || i === BI) return false;
+    var o = st.op[i];
+    if (d.p !== undefined) { o.params[d.p] = t.value; repintarOpcion(i); return true; }
+    if (d.k === 'alcance') o.alcAuto = false;
+    return false;
+  };
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.excl !== undefined && t.dataset.excl !== '') {
+      var i = +t.dataset.excl; var o = st.op[i]; o.excl = o.excl || {};
+      o.excl[t.dataset.f] = !t.checked; repintarOpcion(i);
+    }
+  });
+  var guardarBaseBorrador = function () { return post('/com-propuesta-base', { propuesta_id: P.id, lineas: lineasBase(), validar: false }); };
+  var validarBase = function () {
+    var msg = $('estado'); msg.className = 'msg'; var por = $('por').value.trim(); var b = st.op[BI];
+    if (!por) { msg.className = 'msg err'; msg.textContent = 'Escribí tu nombre para validar.'; return; }
+    if (!b.lineas.length) { msg.className = 'msg err'; msg.textContent = 'El presupuesto base no tiene actividades.'; return; }
+    var vac = b.lineas.filter(function (l) { return String(l.actividad || '').trim() !== '' && (totLinea(l) <= 0 || num(l.cantidad) <= 0); });
+    if (vac.length) { msg.className = 'msg err'; msg.textContent = 'Hay actividades sin horas o sin cantidad (' + String(vac[0].actividad).slice(0, 50) + '). Completalas antes de validar el base.'; return; }
+    msg.textContent = 'Validando el presupuesto base…';
+    post('/com-propuesta-base', { propuesta_id: P.id, lineas: lineasBase(), validar: true, por: por }).then(function (j) {
+      if (!(j && j.ok)) { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo validar el presupuesto base.'; return; }
+      baseVal = true; BP.validado_por = por; BP.validado_el = new Date().toISOString(); P.presupuesto_validado_el = null; renderBadge(); renderOpciones();
+      msg.className = 'msg ok'; msg.textContent = 'Presupuesto base validado. Abajo definí las opciones: valores de las medidas y bloques que entran.';
+    }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; });
+  };
+  var reabrirBase = function () {
+    if (!window.confirm('Reabrir el presupuesto base invalida su validación y la del presupuesto; habrá que validarlos de nuevo. Las opciones se recalculan desde el base. ¿Seguimos?')) return;
+    var msg = $('estado'); msg.className = 'msg'; msg.textContent = 'Reabriendo…';
+    guardarBaseBorrador().then(function (j) {
+      if (!(j && j.ok)) { msg.className = 'msg err'; msg.textContent = (j && j.error) || 'No se pudo reabrir.'; return; }
+      baseVal = false; BP.validado_el = null; P.presupuesto_validado_el = null; renderBadge(); renderOpciones(); msg.textContent = '';
+    }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; });
+  };
+  document.addEventListener('click', function (e) {
+    var t = e.target; var a = t.dataset && t.dataset.act;
+    if (a === 'validarbase') validarBase();
+    else if (a === 'reabrirbase') reabrirBase();
+    else if (a === 'resumen') proponerAlcance(+t.dataset.o, false);
+  });
+  var encFaltaViejo = window.__ENC_FALTA__;
+  window.__ENC_FALTA__ = function (modo) {
+    var m = encFaltaViejo ? encFaltaViejo(modo) : [];
+    if (modo === 'validar' && estructuraLista() && st.n > 0) {
+      if (!baseVal) {
+        m = m.filter(function (x) { return x.indexOf('la opción') !== 0; });
+        m.unshift('validá el presupuesto base (botón «✓ Validar presupuesto base», dentro del presupuesto base)');
+      }
+    }
+    return m;
+  };
+  var presFaltaViejo = window.__PRES_FALTA__;
+  window.__PRES_FALTA__ = function () {
+    if (!estructuraLista()) return presFaltaViejo ? presFaltaViejo() : null;
+    var r = { opciones: st.n, sinHoras: 0, porOpcion: [], nuevo: true, baseVal: baseVal, baseSinHoras: 0 };
+    st.op[BI].lineas.forEach(function (l) { if (String(l.actividad || '').trim() !== '' && totLinea(l) <= 0) r.baseSinHoras++; });
+    return r;
+  };
+
   // Encuadre (antes de validar el trabajo): no se piden opciones, actividades ni horas; eso va con el presupuesto, al final.
   var enEncuadre = !estructuraLista() && !P.presupuesto_validado_el;
   renderBadge(); renderTrabajo(); renderLeads(); renderTipo(); renderBase();
   if (!enEncuadre) { renderN(); renderOpciones(); }
   // Al llegar con el trabajo validado, las horas ya vienen propuestas (criterios del flujo 04: referencias de la base y reparto por rol) y se guardan.
   (function () {
-    if (enviada || P.presupuesto_validado_el || !estructuraLista() || st.n === 0) return;
+    if (true) return;
     var porEl = $('por'); if (porEl && !porEl.value.trim() && P.solicitante_nombre) porEl.value = P.solicitante_nombre;
     var pend = [];
     for (var i = 0; i < st.n; i++) { var o = st.op[i]; if ((o.lineas || []).length && !o.lineas.some(function (l) { return totLinea(l) > 0; })) pend.push(i); }
@@ -715,6 +958,20 @@
     };
     sig(false);
   })();
-  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enEncuadre && !enviada && st.n > 0 && (st.producto || baseCodigo()) && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
+  (function () { var a0 = String(st.op[0].alcance || '').trim(); if (!enEncuadre && !enviada && !estructuraLista() && st.n > 0 && (st.producto || baseCodigo()) && st.lead && (a0 === '' || a0.indexOf('Contempla todos') === 0)) proponerAlcance(0, true); })();
+  // Presupuesto base: al llegar con el trabajo validado, TaloX propone las horas del base y las deja guardadas.
+  (function () {
+    if (!estructuraLista() || enviada || P.presupuesto_validado_el || baseVal || st.n === 0) return;
+    var b = st.op[BI]; if (!b.lineas.length || b.lineas.some(function (l) { return totLinea(l) > 0; })) return;
+    var porEl = $('por'); if (porEl && !porEl.value.trim() && P.solicitante_nombre) porEl.value = P.solicitante_nombre;
+    proponer(BI, 'horas', function (bien) {
+      var msg = $('estado');
+      if (!bien) { msg.className = 'msg err'; msg.textContent = 'TaloX no pudo proponer las horas del presupuesto base. Tocá Estimar horas con TaloX.'; return; }
+      guardarBaseBorrador().then(function (r) {
+        msg.className = (r && r.ok) ? 'msg ok' : 'msg err';
+        msg.textContent = (r && r.ok) ? 'TaloX propuso las horas del presupuesto base y las dejó guardadas. Revisalas y ajustalas antes de validar.' : 'TaloX propuso las horas pero no se pudieron guardar: tocá Guardar presupuesto.';
+      }).catch(function () { msg.className = 'msg err'; msg.textContent = 'TaloX propuso las horas pero no se pudieron guardar: tocá Guardar presupuesto.'; });
+    });
+  })();
 })();
 window.__ENC_OK__ = (window.__ENC_OK__ || 0) + 1;
