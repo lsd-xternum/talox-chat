@@ -441,6 +441,8 @@
     else if (t.name === 'tipo') {
       st.tipo = t.value; st.producto = '';
       reiniciarOpciones(); renderTipo(); renderOpciones();
+    } else if (t.id === 'sbase') {
+      st.base = t.value; st.baseSug = ''; renderBase();
     } else if (t.id === 'producto') {
       st.producto = t.value;
       reiniciarOpciones();
@@ -475,6 +477,21 @@
     else if (a === 'validar') guardar(true);
   });
 
+  // Servicio base: la metodologia de XTERNUM con la que se arma el trabajo (lo elige el consultor; TaloX sugiere por el lead).
+  var BASE = window.__BASE__ || { servicios: [], actual: '', sugerido: '' };
+  st.baseSug = (!BASE.actual && BASE.sugerido) ? BASE.sugerido : '';
+  st.base = BASE.actual || st.baseSug || '';
+  var renderBase = function () {
+    var c = $('base');
+    if (!c) { c = document.createElement('div'); c.id = 'base'; var e = $('especifica'); if (!e) return; e.parentNode.appendChild(c); }
+    var h = '<label class=etq>Servicio base de XTERNUM<span class=pex>Es la metodología con la que TaloX arma las etapas del trabajo. Elegí el servicio o «A medida» si no corresponde ninguno.</span></label><select id=sbase><option value=' + Q + Q + '>Elegí el servicio base…</option><option value=a_medida' + (st.base === 'a_medida' ? ' selected' : '') + '>A medida (sin servicio base)</option>';
+    (BASE.servicios || []).forEach(function (s) { h += '<option' + at('value', s.codigo) + (st.base === s.codigo ? ' selected' : '') + '>' + esc(s.nombre) + '</option>'; });
+    h += '</select>';
+    if (st.baseSug && st.base === st.baseSug) h += '<p class=ayuda>TaloX lo sugiere porque el lead habla de este servicio. Confirmalo o elegí otro.</p>';
+    c.innerHTML = h;
+  };
+  var faltaBase = function () { return !st.base && !estructuraLista() && !P.presupuesto_validado_el; };
+
   var armarBody = function () {
     var por = $('por').value.trim(); var ops = [];
     for (var i = 0; i < st.n; i++) {
@@ -487,7 +504,7 @@
       });
       var opb = { numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: o.params }; if (estructuraLista() || P.presupuesto_validado_el) opb.lineas = ls; ops.push(opb);
     }
-    return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, opciones: ops, por: por };
+    return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, servicio_base: st.base || '', opciones: ops, por: por };
   };
 
   // El paso siguiente lo decide Supabase (propuesta_com_paso): si falla, queda el enlace al trabajo a realizar.
@@ -601,6 +618,7 @@
     var msg = $('estado'); msg.className = 'msg';
     var tp = tipoDe(st.tipo);
     if (!tp) { msg.className = 'msg err'; msg.textContent = 'Elegí el tipo de propuesta.'; return; }
+    if (faltaBase()) { msg.className = 'msg err'; msg.textContent = 'Elegí el servicio base (o A medida).'; return; }
     if (tp.requiere_especifica && !st.producto) { msg.className = 'msg err'; msg.textContent = 'Elegí la propuesta específica.'; return; }
     if (!$('por').value.trim()) { msg.className = 'msg err'; msg.textContent = 'Escribí tu nombre para guardar.'; return; }
     msg.textContent = 'Guardando el encuadre…';
@@ -620,6 +638,7 @@
     var por = $('por').value.trim();
     var tp = tipoDe(st.tipo);
     if (!tp) { msg.className = 'msg err'; msg.textContent = 'Elegí el tipo de propuesta.'; return; }
+    if (faltaBase()) { msg.className = 'msg err'; msg.textContent = 'Elegí el servicio base (o A medida).'; return; }
     if (tp.requiere_especifica && !st.producto) { msg.className = 'msg err'; msg.textContent = 'Elegí la propuesta específica.'; return; }
     if (!por) { msg.className = 'msg err'; msg.textContent = 'Escribí tu nombre para confirmar.'; return; }
     if (validar) {
@@ -648,6 +667,7 @@
     var m = []; var tp = tipoDe(st.tipo);
     if (!tp) m.push('elegí el tipo de propuesta');
     else if (tp.requiere_especifica && !st.producto) m.push('elegí la propuesta específica');
+    if (faltaBase()) m.push('elegí el servicio base (o «A medida»)');
     if (D.leads && D.leads.length && !st.lead) m.push('elegí el lead');
     if (modo === 'validar') {
       for (var i = 0; i < st.n; i++) {
@@ -669,7 +689,7 @@
   };
   // Encuadre (antes de validar el trabajo): no se piden opciones, actividades ni horas; eso va con el presupuesto, al final.
   var enEncuadre = !estructuraLista() && !P.presupuesto_validado_el;
-  renderBadge(); renderTrabajo(); renderLeads(); renderTipo();
+  renderBadge(); renderTrabajo(); renderLeads(); renderTipo(); renderBase();
   if (!enEncuadre) { renderN(); renderOpciones(); }
   // Al llegar con el trabajo validado, las horas ya vienen propuestas (criterios del flujo 04: referencias de la base y reparto por rol) y se guardan.
   (function () {
