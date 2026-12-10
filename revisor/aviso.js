@@ -10,6 +10,7 @@
 //     avisos: function () { return ['no marcaste ningún archivo']; }, // no bloquean
 //     info: 'Revisá el borrador y, si está bien, aprobalo.',   // frase cuando no falta nada (opcional)
 //     despues: 'Después TaloX empieza la redacción.'           // texto o función; qué más se puede hacer (opcional)
+//     hecho: function () { return yaConfirmado ? 'Listo, confirmado.' : ''; }  // si devuelve texto, reemplaza el pedido de apretar el botón (opcional)
 //   });
 (function () {
   if (window.TaloXAviso) return;
@@ -30,6 +31,8 @@
     var nombreBoton = limpio(b && b.textContent);
     var faltan = (o.faltan ? o.faltan() : []) || [];
     var avisos = (o.avisos ? o.avisos() : []) || [];
+    var hecho = (o.hecho ? o.hecho() : '') || '';
+    if (!faltan.length && hecho) { el.className = ''; el.innerHTML = '<b>✓ ' + esc(hecho) + '</b>'; return; }
     var btn = nombreBoton ? '<b>«' + esc((b ? (b.textContent || '').trim() : nombreBoton).replace(/\s+/g, ' ')) + '»</b>' : 'el botón de abajo a la derecha';
     var h;
     if (faltan.length) {
