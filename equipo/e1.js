@@ -150,6 +150,21 @@
 
   var estado = function (t, ok) { var e = document.getElementById('estado'); if (e) { e.className = 'msg ' + (ok ? '' : 'err'); e.textContent = t; } };
 
+  var pantallaHecho = function () {
+    var Q = String.fromCharCode(34);
+    var partes = [];
+    if (hay('consultores')) partes.push(sel.consultores.length + ' persona(s) del equipo');
+    if (hay('testimonios')) partes.push(sel.testimonios.length + ' testimonio(s)');
+    if (hay('experiencias')) partes.push(sel.experiencias.length + ' experiencia(s)');
+    app.innerHTML = '<div class=pagina><div class=tarjeta><div class=franja></div><div style=' + Q + 'text-align:center;padding:56px 24px 40px' + Q + '><div style=' + Q + 'width:64px;height:64px;border-radius:50%;background:#3d6650;color:#fff;font-size:34px;line-height:64px;margin:0 auto 18px' + Q + '>\u2713</div>' +
+      '<h2 style=' + Q + 'font-size:22px;margin:0 0 8px' + Q + '>Equipo y antecedentes confirmados</h2>' +
+      '<p style=' + Q + 'max-width:560px;margin:10px auto 0;line-height:1.6;font-size:15px' + Q + '>Sigue el presupuesto: TaloX te avisa en el muro cuando est\u00e9 para revisar. Pod\u00e9s cerrar esta p\u00e1gina.</p>' +
+      (partes.length ? '<p style=' + Q + 'max-width:560px;margin:18px auto 0;line-height:1.6' + Q + '><strong>Qued\u00f3 confirmado:</strong> ' + esc(partes.join(', ')) + '.</p>' : '') +
+      (enviada ? '' : '<p style=' + Q + 'margin-top:26px' + Q + '><button type=button class=secb data-a=seguir>Cambiar la selecci\u00f3n</button></p>') +
+      '</div></div></div>';
+    window.scrollTo(0, 0);
+  };
+
   var confirmar = function () {
     var m = falta(); if (m.length) { estado('Falta: ' + m.join('; ') + '.', false); return; }
     var b = document.getElementById('confirmar'); b.disabled = true; estado('Guardando…', true);
@@ -157,7 +172,7 @@
     fetch(WH + '/com-propuesta-equipo-guardar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
-        if (r && r.ok) { estado('Listo. Sigue el presupuesto: TaloX te avisa en el muro cuando esté para revisar. Podés cerrar esta página.', true); P.antecedentes_confirmados_el = new Date().toISOString(); b.disabled = true; setTimeout(function () { b.disabled = false; }, 4000); }
+        if (r && r.ok) { estado('Listo. Sigue el presupuesto: TaloX te avisa en el muro cuando esté para revisar. Podés cerrar esta página.', true); P.antecedentes_confirmados_el = new Date().toISOString(); b.disabled = false; pantallaHecho(); }
         else { estado((r && r.error) || 'No se pudo guardar.', false); b.disabled = false; }
       })
       .catch(function () { estado('Error de red. Probá de nuevo.', false); b.disabled = false; });
@@ -166,6 +181,7 @@
   app.addEventListener('click', function (e) {
     var t = e.target; var d = t.dataset || {};
     if (enviada || !d.a) return;
+    if (d.a === 'seguir') { pintar(); return; }
     if (d.a === 'sugerir') {
       var mm = document.getElementById('sug_msg'); t.disabled = true;
       if (mm) mm.textContent = 'TaloX está eligiendo… puede tardar hasta un minuto.';
