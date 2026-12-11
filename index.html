@@ -1949,7 +1949,23 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
           const clave = 'muro-aviso-' + a.ejecucion_id;
           if (yaAvisadoEnHistorial(clave)) return;
           registrarAvisoVisto(clave);
-          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${esUrlHttps(a.url) ? '\n\n' + enlaceHtml(a.url, 'Abrir documento') : ''}`);
+          // Enlaces: uno por documento si el paso armó varios (p. ej. propuesta técnica y comercial), si no el enlace único.
+          const enlaces = (Array.isArray(a.enlaces) ? a.enlaces : []).filter(x => x && esUrlHttps(x.url));
+          const botones = enlaces.length
+            ? '\n\n' + enlaces.map(x => enlaceHtml(x.url, 'Abrir ' + escHtml(x.nombre || 'documento'))).join('\n\n')
+            : (esUrlHttps(a.url) ? '\n\n' + enlaceHtml(a.url, 'Abrir documento') : '');
+          // Lo que la auditoría no validó: objeciones que bloquean y observaciones menores, para decidir qué corregir antes de enviar.
+          let detalleAud = '';
+          const au = a.auditoria;
+          if (au && au.aprobado === false) {
+            const ob = (Array.isArray(au.objeciones_bloqueantes) ? au.objeciones_bloqueantes : []).slice(0, 8);
+            const mn = (Array.isArray(au.menores_lista) ? au.menores_lista : []).slice(0, 5);
+            const cortar = t => { const x = String(t == null ? '' : t); return escHtml(x.length > 320 ? x.slice(0, 317) + '...' : x); };
+            if (ob.length) detalleAud += '\n\n**Lo que la auditoría no validó:**\n\n' + ob.map(t => '- ' + cortar(t)).join('\n');
+            if (mn.length) detalleAud += '\n\n**Observaciones menores:**\n\n' + mn.map(t => '- ' + cortar(t)).join('\n');
+            if (!ob.length && au.resumen) detalleAud += '\n\n**Dictamen del auditor:** ' + cortar(au.resumen);
+          }
+          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${detalleAud}${botones}`);
         });
         // Pedidos frenados por un error (o un paso que no responde): un aviso por fallo, con Reintentar y Cancelar.
         const errores = Array.isArray(data.errores) ? data.errores : [];
