@@ -1651,8 +1651,10 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
       }
 
       // Camino por ruta (motor de rutas): el pedido nace en la ruta activa de su clase y las decisiones
-      // le llegan al consultor en el muro.
-      try {
+      // le llegan al consultor en el muro. Un encargo del Arquitecto Jefe (interno y sin producto) no es un pedido
+      // de documento: sigue por el webhook de más abajo.
+      const esEncargoArquitecto = esArquitecto && !payload.producto_codigo;
+      if (!esEncargoArquitecto) try {
         const { data: lan, error: lanErr } = await supabaseClient.rpc('pedido_lanzar', { p_encuadre: encuadreActual() });
         if (lanErr) throw new Error(lanErr.message);
         if (lan && lan.ok) {
