@@ -1650,9 +1650,11 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
         return;
       }
 
-      // Camino por ruta (motor de rutas): si hay una ruta activa para la clase del pedido, el pedido nace ahí
-      // y las decisiones le llegan al consultor en el muro. Sin ruta activa para la clase, sigue el camino anterior.
-      try {
+      // Camino por ruta (motor de rutas): el pedido nace en la ruta activa de su clase y las decisiones
+      // le llegan al consultor en el muro. Un encargo del Arquitecto Jefe (interno y sin producto) no es un pedido
+      // de documento: sigue por el webhook de más abajo.
+      const esEncargoArquitecto = esArquitecto && !payload.producto_codigo;
+      if (!esEncargoArquitecto) try {
         const { data: lan, error: lanErr } = await supabaseClient.rpc('pedido_lanzar', { p_encuadre: encuadreActual() });
         if (lanErr) throw new Error(lanErr.message);
         if (lan && lan.ok) {
@@ -1665,49 +1667,9 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
           consultarMuro();
           return;
         }
-        if (lan && lan.motivo !== 'sin_ruta') {
-          throw new Error(lan.mensaje || lan.motivo || 'No se pudo lanzar el pedido');
-        }
+        throw new Error((lan && (lan.mensaje || lan.motivo)) || 'No se pudo lanzar el pedido');
       } catch (err) {
         appendMessage(`⚠️ Error al lanzar el pedido: ${err.message}`, false);
-        btn.innerText = "Aprobar y Despachar a n8n";
-        btn.disabled = false;
-        return;
-      }
-
-      // Camino por producto: se crea el pedido y el consultor lo valida en el HITL 0 (quitar/agregar/reordenar entregables)
-      if (!esArquitecto && payload.producto_codigo) {
-        try {
-          const base = url.replace(/\/webhook(-test)?\/[^\/?#]+.*$/, '/webhook$1');
-          const mandato = payload.mandato_operativo && typeof payload.mandato_operativo === 'object' ? payload.mandato_operativo : {};
-          const cuerpo = {
-            cliente_oficial: clienteActual,
-            mandato_operativo: mandato,
-            producto_codigo: payload.producto_codigo,
-            producto_nombre: payload.producto_nombre || null,
-            plantillas_propuestas: Array.isArray(payload.plantillas_propuestas) ? payload.plantillas_propuestas : [],
-            solicitud_origen: reqId,
-            solicitante: payload.solicitante || {},
-            task_gid: payload.task_gid || (payload.referencias && payload.referencias.asana_task_id) || null,
-            asana_task_url: payload.asana_task_url || (payload.referencias && payload.referencias.asana_task_url) || null
-          };
-          const resp = await fetch(base + '/pedido-nuevo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const d = await resp.json();
-          if (!d.pedido_id || !esUrlHttps(d.url)) throw new Error('Respuesta inesperada al crear el pedido');
-          const msgPedido = `📦 **Pedido creado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.
-
-Antes de empezar, confirma el producto y los entregables (puedes quitar, agregar o reordenar):
-
-${enlaceHtml(d.url, 'Abrir Pantalla del Pedido (HITL 0)')}`;
-          registrarAvisoVisto(d.url);
-          appendMessage(msgPedido, false);
-          conversationHistory.push({ role: "assistant", content: msgPedido });
-          saveSessionState();
-          activarEscuchaPedido(d.pedido_id, clienteActual, d.url);
-        } catch (err) {
-          appendMessage(`⚠️ Error al crear el pedido: ${err.message}`, false);
-        }
         btn.innerText = "Aprobar y Despachar a n8n";
         btn.disabled = false;
         return;
