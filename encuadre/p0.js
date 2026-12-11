@@ -349,8 +349,8 @@
     var et = E.etapas || [];
     var L = ['El trabajo se organiza en ' + et.length + ' etapas:'];
     et.forEach(function (e) {
-      var ents = (e.entregables || []).map(function (x) { return String(x).replace(/[.]+$/, ''); }).join('; ');
-      L.push('- ' + e.nombre + (e.plazo ? ' (' + e.plazo + ')' : '') + (ents ? ': ' + ents + '.' : '.'));
+      var ents = (e.entregables || []).map(function (x) { return String(x).replace(/[.]+$/, ''); }).join(', ');
+      L.push('\u2022 ' + e.nombre + (e.plazo ? ' (' + e.plazo + ')' : '') + (ents ? ': ' + ents + '.' : '.'));
     });
     return L.join(NLL);
   };
@@ -747,8 +747,10 @@
     var o = st.op[i]; var NLL = String.fromCharCode(10); var rows = porBloque(i);
     var inc = rows.filter(function (r) { return r.incluido; }).map(function (r) { return r.fase; });
     var exc = rows.filter(function (r) { return !r.incluido; }).map(function (r) { return r.fase; });
-    var L = ['Incluye: ' + (inc.join('; ') || 'ningún bloque') + '.'];
-    if (exc.length) L.push('No incluye: ' + exc.join('; ') + '.');
+    // Cada punto va en su propia línea con viñeta (nunca listas separadas por punto y coma): el documento las convierte en viñetas con flecha.
+    var lista = function (rot, xs) { return [rot + ':'].concat(xs.map(function (x) { return '• ' + String(x).replace(/[.]+$/, ''); })); };
+    var L = inc.length ? lista('Incluye', inc) : ['Incluye: ningún bloque.'];
+    if (exc.length) L = L.concat(lista('No incluye', exc));
     var med = [];
     medidasEstr().forEach(function (m) {
       var usa = o.lineas.some(function (l) { return norm(l.unidad) === norm(m.unidad); });
@@ -756,7 +758,7 @@
       var v = o.params[m.codigo]; if (v === undefined || v === '') v = baseParam(m);
       if (num(v) > 0) med.push(m.etiqueta + ': ' + num(v));
     });
-    if (med.length) L.push('Dimensionamiento: ' + med.join('; ') + '.');
+    if (med.length) L = L.concat(lista('Dimensionamiento', med));
     return L.join(NLL);
   };
   var sincAlcance = function (i) {
