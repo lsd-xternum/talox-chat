@@ -1904,6 +1904,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     const MURO_RAPIDO_MS = 6000, MURO_LENTO_MS = 60000, MURO_AVISO_MAX_MS = 2 * 24 * 60 * 60 * 1000;
     const puertasAvisadas = new Set();
     const erroresAvisados = new Set();
+    const trabajandoFilas = new Map(); // pedido_id -> fila del mensaje de progreso (no se guarda en el historial)
     let muroListo = false, muroTimer = null, muroPeriodo = 0, muroConsultando = false, muroPrimeraConsulta = true;
     const lineaPuerta = (p) => `**${escHtml(p.cliente || 'Pedido')}**: ${escHtml(p.paso || 'decisión pendiente')}` +
       (esUrlHttps(p.url) ? `\n  ${enlaceHtml(p.url, 'Abrir y decidir')}` : '');
@@ -1916,6 +1917,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     function detenerMuro() {
       if (muroTimer) quitarIntervalo(muroTimer);
       muroTimer = null; muroPeriodo = 0; muroPrimeraConsulta = true; puertasAvisadas.clear();
+      trabajandoFilas.forEach(f => { if (f && f.remove) f.remove(); }); trabajandoFilas.clear();
     }
     function iniciarMuro() {
       muroListo = true;
@@ -1987,6 +1989,32 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
             caja.appendChild(b);
           });
           fila.appendChild(caja);
+        });
+        // Progreso: un mensaje por pedido que dice en qué paso está TaloX. Se actualiza solo y se quita cuando el paso
+        // termina (lo que sigue lo avisan la puerta, el aviso de listo o el de error). No se guarda en el historial.
+        const trabajando = Array.isArray(data.trabajando) ? data.trabajando : [];
+        const vigentes = new Set();
+        trabajando.forEach(t => {
+          if (!t || !t.pedido_id) return;
+          vigentes.add(t.pedido_id);
+          const min = Math.max(0, Math.floor((Date.now() - new Date(t.desde).getTime()) / 60000));
+          const lleva = min < 1 ? 'menos de 1 minuto' : (min === 1 ? '1 minuto' : min + ' minutos');
+          const quien = t.cliente ? `**${escHtml(t.cliente)}**: ` : '';
+          const doc = t.documento ? ` (documento ${escHtml(t.documento)})` : '';
+          const texto = `⚙️ ${quien}TaloX está trabajando en «${escHtml(t.paso || 'el pedido')}»${doc}. Lleva ${lleva}.\n\nNo tenés que hacer nada, te aviso por acá cuando termine.`;
+          const previa = trabajandoFilas.get(t.pedido_id);
+          if (previa && previa.isConnected) {
+            const burbuja = previa.querySelector('.bubble');
+            if (burbuja && previa.dataset.texto !== texto) { burbuja.innerHTML = marked.parse(texto); previa.dataset.texto = texto; }
+          } else {
+            const fila = appendMessage(texto, false);
+            if (fila && fila.dataset) { fila.dataset.texto = texto; trabajandoFilas.set(t.pedido_id, fila); }
+          }
+        });
+        trabajandoFilas.forEach((fila, pid) => {
+          if (vigentes.has(pid)) return;
+          if (fila && fila.remove) fila.remove();
+          trabajandoFilas.delete(pid);
         });
         muroPrimeraConsulta = false;
         programarMuro((Number(data.en_marcha) > 0 || errores.length) ? MURO_RAPIDO_MS : MURO_LENTO_MS);
