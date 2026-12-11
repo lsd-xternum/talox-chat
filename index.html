@@ -1170,11 +1170,6 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
           if (t && t.id) activarEscuchaEnSegundoPlano(t.id, t.cliente || "Cliente", Boolean(t.esArquitecto));
         });
       } catch (_) {}
-      try {
-        JSON.parse(localStorage.getItem('talox_pedidos_activos') || '[]')
-          .filter(p => p && p.id && (!p.inicio || Date.now() - p.inicio < TTL_PEDIDO_MS))
-          .forEach(p => activarEscuchaPedido(p.id, p.cliente, p.url, p.inicio));
-      } catch (_) {}
     }
 
     // Avisos y confirmaciones propios (revisor/dialogos.js); si el módulo no cargó, se usa el cuadro del navegador
@@ -1821,18 +1816,6 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
       intervalosActivos.set(solicitudId, intervalId);
     }
 
-    // ---- Seguimiento de pedidos (producto → entregables en secuencia). Los avisos van al muro del chat.
-    const TTL_PEDIDO_MS = 7 * 24 * 60 * 60 * 1000;
-    const pedidosVigilados = new Map();
-    function guardarPedidosActivos() {
-      try { localStorage.setItem('talox_pedidos_activos', JSON.stringify([...pedidosVigilados.values()].map(p => ({ id: p.id, cliente: p.cliente, url: p.url, inicio: p.inicio })))); } catch (_) {}
-    }
-    function quitarPedidoActivo(id) {
-      const p = pedidosVigilados.get(id);
-      if (p && p.timer) quitarIntervalo(p.timer);
-      pedidosVigilados.delete(id);
-      guardarPedidosActivos();
-    }
     // Aviso en el muro: plantillas que esperan revisión (contrato, especialista, producto, datos del entregable) con enlace directo a la pantalla de revisión.
     async function avisarPlantillasPendientes(url, headers) {
       try {
@@ -2010,56 +1993,6 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
       } catch (err) { console.warn('[TaloX Muro]', err); }
       finally { muroConsultando = false; }
     }
-    function activarEscuchaPedido(pedidoId, cliente, urlHitl0, inicio) {
-      if (pedidosVigilados.has(pedidoId)) return;
-      const est = { id: pedidoId, cliente: cliente || 'Cliente', url: urlHitl0 || '', inicio: inicio || Date.now(), timer: null, escuchadas: new Set() };
-      pedidosVigilados.set(pedidoId, est);
-      guardarPedidosActivos();
-      const consultar = async () => {
-        try {
-          const { data: ped, error } = await supabaseClient.from('pedidos').select('*').eq('pedido_id', pedidoId).maybeSingle();
-          if (error || !ped) return;
-          const { data: ents } = await supabaseClient.from('pedido_entregables').select('*').eq('pedido_id', pedidoId).order('orden');
-          const lista = ents || [];
-          lista.forEach(e => {
-            if (e.solicitud_id && !est.escuchadas.has(e.solicitud_id)) {
-              est.escuchadas.add(e.solicitud_id);
-              if (!canalesActivos.has(e.solicitud_id)) activarEscuchaEnSegundoPlano(e.solicitud_id, est.cliente, false);
-              if (e.orden > 1 || ped.solicitud_origen !== e.solicitud_id) {
-                avisoMuro(`${pedidoId}_inicio_${e.orden}`, `▶️ **Empieza el entregable ${e.orden} de ${lista.length}** del pedido (\`${escHtml(e.plantilla_codigo)}\`). Te aviso por acá cuando haya algo para revisar.`);
-              }
-            }
-            if (e.estado === 'aprobado') {
-              avisoMuro(`${pedidoId}_aprobado_${e.orden}`, `✅ **Entregable ${e.orden} de ${lista.length} aprobado** (\`${escHtml(e.plantilla_codigo)}\`).${esUrlHttps(e.documento_url) ? '\n\n' + enlaceHtml(e.documento_url, 'Abrir documento') : ''}`);
-            }
-          });
-          if (ped.estado === 'pausado') {
-            const u = urlPedido(est, pedidoId);
-            const cuales = lista.filter(e => e.estado === 'rechazado' || e.estado === 'fallido').map(e => e.plantilla_codigo).join(', ');
-            avisoMuro(`${pedidoId}_pausado_${lista.map(e => e.estado).join('')}`, `⏸️ **El pedido quedó en pausa** (${escHtml(cuales || 'un entregable')} no salió adelante). Decide si rehacerlo, saltearlo o cancelar el pedido:
-
-${enlaceHtml(u, 'Abrir seguimiento del pedido')}`);
-          }
-          if (ped.estado === 'completado') {
-            avisoMuro(`${pedidoId}_completado`, `🏁 **Pedido completado.** Todos los entregables fueron producidos y aprobados.`);
-            quitarPedidoActivo(pedidoId);
-          }
-          if (ped.estado === 'cancelado') {
-            avisoMuro(`${pedidoId}_cancelado`, `🛑 **Pedido cancelado.**`);
-            quitarPedidoActivo(pedidoId);
-          }
-          if (Date.now() - est.inicio > TTL_PEDIDO_MS) quitarPedidoActivo(pedidoId);
-        } catch (err) { console.warn('[TaloX Pedido ' + pedidoId + ']', err); }
-      };
-      consultar();
-      est.timer = intervaloVisible(consultar, 6000);
-    }
-    function urlPedido(est, pedidoId) {
-      if (est && esUrlHttps(est.url)) return est.url;
-      const base = getWebhookUrl().replace(/\/webhook(-test)?\/[^\/?#]+.*$/, '/webhook$1');
-      return base + '/pedido-revisar?pedido_id=' + encodeURIComponent(pedidoId);
-    }
-
     function procesarActualizacionSolicitud(registro, canal, onFinalizar, esArquitectoFlag = false) {
       if (!registro) return;
 
