@@ -659,13 +659,38 @@
       if (!validar) { msg.className = 'msg ok'; msg.innerHTML = estructuraLista() ? 'Presupuesto guardado. Falta validarlo: al validarlo, TaloX redacta la propuesta solo.' : 'Encuadre guardado. <a href=' + Q + D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id + Q + '>Siguiente: definir el trabajo a realizar →</a>'; if (!estructuraLista()) siguientePaso(msg); P.presupuesto_validado_el = null; renderBadge(); libera(); return null; }
       msg.textContent = 'Validando…';
       return post('/com-propuesta-validar', { propuesta_id: P.id, por: por }).then(function (v) {
-        if (v && v.ok) { msg.className = 'msg ok'; msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Queda como referencia para próximas propuestas.'; P.presupuesto_validado_el = new Date().toISOString(); P.presupuesto_validado_por = por; renderBadge(); msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). TaloX sigue solo: redacta la propuesta y te avisa en el muro de TaloX con el enlace al documento. Podés cerrar esta página.'; }
+        if (v && v.ok) { msg.className = 'msg ok'; msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas). Queda como referencia para próximas propuestas.'; P.presupuesto_validado_el = new Date().toISOString(); P.presupuesto_validado_por = por; renderBadge(); msg.textContent = 'Presupuesto validado (' + v.lineas_validadas + ' líneas).'; salirAlMuro(v.lineas_validadas); }
         else { msg.className = 'msg err'; msg.textContent = (v && v.error) || 'No se pudo validar.'; }
         libera();
       });
     }).catch(function () { msg.className = 'msg err'; msg.textContent = 'Error de red.'; libera(); });
   };
 
+  // Tras validar el presupuesto el consultor no tiene nada más que hacer acá: se tapa la pantalla con lo que pasa ahora y se lo lleva al muro de TaloX.
+  var salirAlMuro = function (lineas) {
+    var DEST = 'https://lsd-xternum.github.io/talox-chat/index.html';
+    var seg = 12;
+    var cap = document.createElement('div');
+    cap.setAttribute('style', 'position:fixed;inset:0;z-index:99999;background:rgba(244,246,243,.98);display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit;color:#1f2d26');
+    cap.innerHTML = '<div style="max-width:560px;width:100%;background:#fff;border:1px solid #d5ddd7;border-left:6px solid #3f6b54;border-radius:10px;padding:26px 28px;box-shadow:0 6px 24px rgba(0,0,0,.08)">' +
+      '<div style="font-size:22px;font-weight:700;margin-bottom:6px">✓ Presupuesto validado</div>' +
+      '<div style="color:#55645b;margin-bottom:16px">' + (lineas ? lineas + ' líneas validadas. ' : '') + 'Ya no tenés que hacer nada más en esta pantalla.</div>' +
+      '<div style="font-weight:700;margin-bottom:6px">Qué pasa ahora</div>' +
+      '<ol style="margin:0 0 16px 18px;padding:0;line-height:1.55">' +
+      '<li>TaloX redacta la propuesta, la audita y arma el documento en Drive. Tarda unos minutos.</li>' +
+      '<li>Cuando está listo, te avisa en el muro de TaloX con el enlace al documento.</li>' +
+      '<li>Si algo falla, el aviso del muro te ofrece Reintentar o Cancelar pedido.</li></ol>' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a id="ir-talox" href="' + DEST + '" style="background:#3f6b54;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:8px">Ir a TaloX ahora</a>' +
+      '<span id="ir-cuenta" style="color:#55645b;font-size:14px"></span></div></div>';
+    document.body.appendChild(cap);
+    var cuenta = $('ir-cuenta') || cap.querySelector('#ir-cuenta');
+    var tick = function () {
+      if (seg <= 0) { window.location.href = DEST; return; }
+      cuenta.textContent = 'Te llevo a TaloX en ' + seg + (seg === 1 ? ' segundo' : ' segundos');
+      seg--; setTimeout(tick, 1000);
+    };
+    tick();
+  };
   // Qué falta para el paso en curso (lo lee p4.js para el aviso de paso). modo: 'encuadre' (guardar y seguir) o 'validar' (validar el presupuesto).
   window.__ENC_FALTA__ = function (modo) {
     var m = []; var tp = tipoDe(st.tipo);
