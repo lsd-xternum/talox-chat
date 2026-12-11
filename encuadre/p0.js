@@ -749,8 +749,6 @@
     var exc = rows.filter(function (r) { return !r.incluido; }).map(function (r) { return r.fase; });
     // Cada punto va en su propia línea con viñeta (nunca listas separadas por punto y coma): el documento las convierte en viñetas con flecha.
     var lista = function (rot, xs) { return [rot + ':'].concat(xs.map(function (x) { return '• ' + String(x).replace(/[.]+$/, ''); })); };
-    var L = inc.length ? lista('Incluye', inc) : ['Incluye: ningún bloque.'];
-    if (exc.length) L = L.concat(lista('No incluye', exc));
     var med = [];
     medidasEstr().forEach(function (m) {
       var usa = o.lineas.some(function (l) { return norm(l.unidad) === norm(m.unidad); });
@@ -758,7 +756,10 @@
       var v = o.params[m.codigo]; if (v === undefined || v === '') v = baseParam(m);
       if (num(v) > 0) med.push(m.etiqueta + ': ' + num(v));
     });
-    if (med.length) L = L.concat(lista('Dimensionamiento', med));
+    // Las medidas (cantidades) no van en una lista aparte: se suman a "Incluye" como un punto más, con su cantidad.
+    var incTodo = inc.concat(med);
+    var L = incTodo.length ? lista('Incluye', incTodo) : ['Incluye: ningún bloque.'];
+    if (exc.length) L = L.concat(lista('No incluye', exc));
     return L.join(NLL);
   };
   var sincAlcance = function (i) {
