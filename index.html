@@ -1920,6 +1920,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     // rápido mientras tenga un pedido trabajando, lento si no. Se pausa con la pestaña oculta (intervaloVisible).
     const MURO_RAPIDO_MS = 6000, MURO_LENTO_MS = 60000, MURO_AVISO_MAX_MS = 2 * 24 * 60 * 60 * 1000;
     const puertasAvisadas = new Set();
+    const erroresAvisados = new Set();
     let muroListo = false, muroTimer = null, muroPeriodo = 0, muroConsultando = false, muroPrimeraConsulta = true;
     const lineaPuerta = (p) => `**${escHtml(p.cliente || 'Pedido')}**: ${escHtml(p.paso || 'decisión pendiente')}` +
       (esUrlHttps(p.url) ? `\n  ${enlaceHtml(p.url, 'Abrir y decidir')}` : '');
@@ -1965,8 +1966,47 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
           registrarAvisoVisto(clave);
           avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${esUrlHttps(a.url) ? '\n\n' + enlaceHtml(a.url, 'Abrir documento') : ''}`);
         });
+        // Pedidos frenados por un error (o un paso que no responde): un aviso por fallo, con Reintentar y Cancelar.
+        const errores = Array.isArray(data.errores) ? data.errores : [];
+        errores.forEach(er => {
+          if (!er || !er.pedido_id) return;
+          const clave = 'muro-error-' + er.ejecucion_id;
+          if (erroresAvisados.has(clave)) return;
+          erroresAvisados.add(clave);
+          const quien = er.cliente ? `**${escHtml(er.cliente)}**: ` : '';
+          const donde = er.paso ? ` en «${escHtml(er.paso)}»` : '';
+          const doc = er.documento ? ` (documento ${escHtml(er.documento)})` : '';
+          const titulo = er.tipo === 'sin_respuesta' ? '⏱️ Un paso no responde' : '⚠️ Se frenó el pedido';
+          const fila = appendMessage(`${titulo}\n\n${quien}se frenó${donde}${doc}.\n\nMotivo: ${escHtml(er.motivo || 'sin detalle')}\n\nElegí qué hacer:`, false);
+          if (!fila || !fila.appendChild) return;
+          const caja = document.createElement('div');
+          caja.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap';
+          const accionar = async (accion, boton) => {
+            caja.querySelectorAll('button').forEach(b => { b.disabled = true; });
+            boton.textContent = accion === 'reintentar' ? 'Reintentando…' : 'Cancelando…';
+            const { data: r, error: e2 } = await supabaseClient.rpc('pedido_error_accion', { p_pedido_id: er.pedido_id, p_accion: accion });
+            if (e2 || !r || !r.ok) {
+              caja.querySelectorAll('button').forEach(b => { b.disabled = false; });
+              boton.textContent = accion === 'reintentar' ? 'Reintentar' : 'Cancelar pedido';
+              erroresAvisados.delete(clave);
+              avisoMuro(clave + '-fallo-' + Date.now(), `❌ No pude ${accion === 'reintentar' ? 'reintentar' : 'cancelar'}: ${escHtml((r && r.motivo) || (e2 && e2.message) || 'error desconocido')}`);
+              return;
+            }
+            caja.textContent = accion === 'reintentar' ? '🔄 Reintentando el paso. Te aviso por acá cuando haya novedades.' : '🛑 Pedido cancelado.';
+            programarMuro(MURO_RAPIDO_MS);
+          };
+          [['reintentar', 'Reintentar'], ['cancelar', 'Cancelar pedido']].forEach(([accion, texto]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = texto;
+            b.style.cssText = 'padding:6px 12px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer';
+            b.addEventListener('click', () => accionar(accion, b));
+            caja.appendChild(b);
+          });
+          fila.appendChild(caja);
+        });
         muroPrimeraConsulta = false;
-        programarMuro(Number(data.en_marcha) > 0 ? MURO_RAPIDO_MS : MURO_LENTO_MS);
+        programarMuro((Number(data.en_marcha) > 0 || errores.length) ? MURO_RAPIDO_MS : MURO_LENTO_MS);
       } catch (err) { console.warn('[TaloX Muro]', err); }
       finally { muroConsultando = false; }
     }
