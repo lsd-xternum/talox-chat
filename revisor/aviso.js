@@ -14,6 +14,8 @@
 //   });
 (function () {
   if (window.TaloXAviso) return;
+  // Mide el tiempo activo de cada pantalla (uso/tiempo.js); no depende de lo que declare cada pantalla.
+  if (!window.TaloXTiempo) { var tm = document.createElement('script'); tm.src = 'https://lsd-xternum.github.io/talox-chat/uso/tiempo.js?v=1'; tm.async = true; document.head.appendChild(tm); }
   var CSS = '#aviso-paso{flex:1 1 100%;box-sizing:border-box;font-size:13.5px;line-height:1.45;border-radius:8px;padding:8px 12px;border-left:4px solid #2F6B4F;background:#E8F3EC;color:#1D1D1B;margin:0 0 6px}' +
     '#aviso-paso.falta{border-left-color:#E0A800;background:#FFF6DD}#aviso-paso b{font-weight:700}#aviso-paso .av{display:block;color:#555;margin-top:2px;font-size:12.5px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
