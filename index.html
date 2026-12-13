@@ -1908,6 +1908,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     // rápido mientras tenga un pedido trabajando, lento si no. Se pausa con la pestaña oculta (intervaloVisible).
     const MURO_RAPIDO_MS = 6000, MURO_LENTO_MS = 60000, MURO_AVISO_MAX_MS = 2 * 24 * 60 * 60 * 1000;
     const puertasAvisadas = new Set();
+    const pendientesAvisados = new Set();
     const erroresAvisados = new Set();
     const trabajandoFilas = new Map(); // pedido_id -> fila del mensaje de progreso (no se guarda en el historial)
     let muroListo = false, muroTimer = null, muroPeriodo = 0, muroConsultando = false, muroPrimeraConsulta = true;
@@ -1921,7 +1922,7 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
     }
     function detenerMuro() {
       if (muroTimer) quitarIntervalo(muroTimer);
-      muroTimer = null; muroPeriodo = 0; muroPrimeraConsulta = true; puertasAvisadas.clear();
+      muroTimer = null; muroPeriodo = 0; muroPrimeraConsulta = true; puertasAvisadas.clear(); pendientesAvisados.clear();
       trabajandoFilas.forEach(f => { if (f && f.remove) f.remove(); }); trabajandoFilas.clear();
     }
     function iniciarMuro() {
@@ -1947,6 +1948,14 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
             ? `⏳ **Tenés ${nuevas.length} decisiones esperándote**`
             : (nuevas.length === 1 ? '⏳ **Hay una decisión esperándote**' : `⏳ **Hay ${nuevas.length} decisiones esperándote**`);
           appendMessage(`${titulo}\n\n${nuevas.map(p => '- ' + lineaPuerta(p)).join('\n')}`, false);
+        }
+        // Pendientes de revisión (plantillas nuevas o con el contrato sin validar): al abrir se listan todas, después solo las nuevas.
+        const pendientes = (Array.isArray(data.pendientes) ? data.pendientes : []).filter(p => p && p.clave && !pendientesAvisados.has(p.clave));
+        pendientes.forEach(p => pendientesAvisados.add(p.clave));
+        if (pendientes.length) {
+          const tit = pendientes.length === 1 ? '📝 **Hay una plantilla esperando tu revisión**' : `📝 **Hay ${pendientes.length} plantillas esperando tu revisión**`;
+          const fila = p => `**${escHtml(p.nombre || p.clave)}**: ${escHtml(p.motivo || 'pendiente de revisión')}` + (esUrlHttps(p.url) ? `\n  ${enlaceHtml(p.url, 'Abrir y revisar')}` : '');
+          appendMessage(`${tit}\n\n${pendientes.map(p => '- ' + fila(p)).join('\n')}`, false);
         }
         // Avisos de pasos notificadores: una sola vez por aviso, aunque se recargue (se recuerda en el navegador).
         avisos.forEach(a => {
