@@ -1266,7 +1266,7 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       const objetivo = typeof md === 'string' ? md : ((md && (md.tarea_descripcion || md.resumen_analisis)) || '');
       return {
         cliente: cliente,
-        clase: payload.linea === 'propuesta' ? 'propuesta' : (cliente ? (interno ? 'interno' : 'entregable') : ''),
+        clase: payload.linea === 'propuesta' ? 'propuesta' : (cliente ? (interno ? (payload.producto_codigo ? 'interno' : 'consulta') : 'entregable') : ''),
         producto: payload.producto_codigo || '',
         objetivo: objetivo && objetivo !== 'Sin descripción' ? objetivo : ''
       };
@@ -1655,14 +1655,15 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
       }
 
       // Camino por ruta (motor de rutas): el pedido nace en la ruta activa de su clase y las decisiones
-      // le llegan al consultor en el muro. Un encargo del Arquitecto Jefe (interno y sin producto) no es un pedido
-      // de documento: sigue por el webhook de más abajo.
-      const esEncargoArquitecto = esArquitecto && !payload.producto_codigo;
-      if (!esEncargoArquitecto) try {
+      // y respuestas le llegan al consultor en el muro. Una consulta al Arquitecto Jefe (interno y sin producto)
+      // corre por la ruta de consulta.
+      try {
         const { data: lan, error: lanErr } = await supabaseClient.rpc('pedido_lanzar', { p_encuadre: encuadreActual() });
         if (lanErr) throw new Error(lanErr.message);
         if (lan && lan.ok) {
-          const msgRuta = `🚀 **Pedido lanzado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.\n\nTe aviso por acá cuando haya algo para decidir.`;
+          const msgRuta = (esArquitecto && !payload.producto_codigo)
+            ? `🚀 **Consulta enviada al Arquitecto Jefe**.\n\nLa respuesta aparece acá, en el muro de TaloX, cuando esté lista.`
+            : `🚀 **Pedido lanzado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.\n\nTe aviso por acá cuando haya algo para decidir.`;
           appendMessage(msgRuta, false);
           conversationHistory.push({ role: "assistant", content: msgRuta });
           saveSessionState();
@@ -1677,54 +1678,6 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
         btn.innerText = "Aprobar y Despachar a n8n";
         btn.disabled = false;
         return;
-      }
-
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((currentUserSession && currentUserSession.access_token) || '') },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-        const data = await response.json();
-
-        const entregable = data?.borrador || data?.respuesta_arquitecto;
-        if (entregable) {
-          let textoEntregable = typeof entregable === 'object'
-            ? JSON.stringify(entregable, null, 2)
-            : String(entregable);
-          
-          const rowRespuesta = appendMessage(textoEntregable, false);
-          enhanceCodeBlocks(rowRespuesta);
-          conversationHistory.push({ role: "assistant", content: textoEntregable });
-          saveSessionState();
-          btn.innerText = "Aprobar y Despachar a n8n";
-          btn.disabled = false;
-          return;
-        }
-
-        const msgDespacho = esArquitecto
-          ? `🚀 **Encargo despachado al Arquitecto Jefe** (ID: \`${reqId}\`).
-
-Analizando arquitectura y base de datos en segundo plano; el informe aparecerá directamente aquí al finalizar.`
-          : `🚀 **Encargo despachado a n8n** (ID: \`${reqId}\`).
-
-El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo plano. Podés seguir usando este chat libremente; te avisaré por acá en cuanto la compuerta de insumos esté disponible.`;
-
-        appendMessage(msgDespacho, false);
-        conversationHistory.push({ role: "assistant", content: msgDespacho });
-        saveSessionState();
-        btn.innerText = "Aprobar y Despachar a n8n";
-        btn.disabled = false;
-
-        activarEscuchaEnSegundoPlano(reqId, clienteActual, esArquitecto);
-
-      } catch (err) {
-        appendMessage(`⚠️ Error al despachar a n8n: ${err.message}`, false);
-        btn.innerText = "Aprobar y Despachar a n8n";
-        btn.disabled = false;
       }
     }
 
@@ -1974,7 +1927,8 @@ El pipeline agéntico para **${clienteActual}** está ejecutándose en segundo p
             if (mn.length) detalleAud += '\n\n**Observaciones menores:**\n\n' + mn.map(t => '- ' + cortar(t)).join('\n');
             if (!ob.length && au.resumen) detalleAud += '\n\n**Dictamen del auditor:** ' + cortar(au.resumen);
           }
-          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${detalleAud}${botones}`);
+          const cuerpoResp = typeof a.respuesta === 'string' && a.respuesta.trim() ? '\n\n---\n\n' + a.respuesta.trim() : '';
+          avisoMuro(clave, `🔔 ${a.cliente ? '**' + escHtml(a.cliente) + '**: ' : ''}${escHtml(a.texto)}${detalleAud}${botones}${cuerpoResp}`);
         });
         // Pedidos frenados por un error (o un paso que no responde): un aviso por fallo, con Reintentar y Cancelar.
         const errores = Array.isArray(data.errores) ? data.errores : [];
