@@ -9,6 +9,17 @@
  */
 (function () {
   'use strict';
+  // Medición de tiempo activo: todas las pantallas de n8n cargan este script, así que de acá se suma uso/tiempo.js.
+  try {
+    if (!window.TaloXTiempo && !document.querySelector('script[src*="uso/tiempo.js"]')) {
+      var propio = document.currentScript && document.currentScript.src;
+      var base = propio ? propio.replace(/acceso\/pantalla\.js.*$/, '') : 'https://lsd-xternum.github.io/talox-chat/';
+      var t = document.createElement('script');
+      t.src = base + 'uso/tiempo.js?v=1';
+      t.async = true;
+      (document.head || document.documentElement).appendChild(t);
+    }
+  } catch (e) {}
   var pase = '';
   try { pase = new URLSearchParams(window.location.search).get('tx') || ''; } catch (e) {}
   // Las pantallas que navegan por código (location) pasan la dirección por acá para no perder el pase.

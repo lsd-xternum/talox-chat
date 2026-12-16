@@ -13,7 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="revisor/dialogos.js?v=1"></script>
   <script>window.__TALOX_TIEMPO_MANUAL__ = true;</script>
-  <script src="uso/tiempo.js?v=1"></script>
+  <script src="uso/tiempo.js?v=2"></script>
 
   <style>
     :root {
@@ -1664,6 +1664,8 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
           const msgRuta = (esArquitecto && !payload.producto_codigo)
             ? `🚀 **Consulta enviada al Arquitecto Jefe**.\n\nLa respuesta aparece acá, en el muro de TaloX, cuando esté lista.`
             : `🚀 **Pedido lanzado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.\n\nTe aviso por acá cuando haya algo para decidir.`;
+          // El tiempo de esta visita queda ligado al pedido: una consulta al Arquitecto Jefe cuenta como mejora de TaloX.
+          if (lan.pedido_id && window.TaloXTiempo && window.TaloXTiempo.asociar) window.TaloXTiempo.asociar({ pedido_id: lan.pedido_id });
           appendMessage(msgRuta, false);
           conversationHistory.push({ role: "assistant", content: msgRuta });
           saveSessionState();

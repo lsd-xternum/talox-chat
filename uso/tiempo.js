@@ -6,7 +6,7 @@
 // Se manda el acumulado de la visita (no incrementos), así repetir un envío nunca suma doble.
 //
 // Uso:
-//   - Pantallas de n8n: se carga solo desde revisor/aviso.js y se identifica por la ruta del webhook, los parámetros
+//   - Pantallas de n8n: se carga solo desde acceso/pantalla.js (o revisor/aviso.js) y se identifica por la ruta del webhook, los parámetros
 //     de la URL (pedido_id, solicitud_id, propuesta_id, token) y el campo "por" si el consultor lo completó.
 //   - Chat: TaloXTiempo.iniciar({ pantalla: 'chat', token: function () { return jwtDeLaSesion; } })
 (function () {
@@ -82,7 +82,14 @@
     timer = setInterval(tick, TICK * 1000);
   }
 
-  window.TaloXTiempo = { iniciar: iniciar };
+  // Asocia la visita en curso a un pedido (por ejemplo una consulta al Arquitecto Jefe lanzada desde el chat).
+  function asociar(datos) {
+    cfg = cfg || {};
+    if (datos && datos.pedido_id) cfg.pedido_id = datos.pedido_id;
+    enviado = { a: -1, t: -1 }; enviar(false);
+  }
+
+  window.TaloXTiempo = { iniciar: iniciar, asociar: asociar };
   // Las pantallas de n8n no llaman a nada: al cargar este script empiezan solas. El chat lo inicia con su sesión.
   if (!window.__TALOX_TIEMPO_MANUAL__) iniciar({});
 })();
