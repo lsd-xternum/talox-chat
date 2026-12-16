@@ -1228,7 +1228,9 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       statusPill.innerText = "Sincronizando...";
 
       try {
-        const headers = { "apikey": key, "Authorization": `Bearer ${key}` };
+        // Con la sesión del consultor: las funciones del muro ya no se pueden llamar con la clave pública anónima.
+        const token = currentUserSession ? currentUserSession.access_token : key;
+        const headers = { "apikey": key, "Authorization": `Bearer ${token}` };
         // Conteos vía RPC (SECURITY DEFINER, solo devuelve cifras): no depende de leer las tablas con la clave anon.
         const resRes = await fetch(`${url}/rest/v1/rpc/talox_resumen`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}" });
         if (!resRes.ok) throw new Error(`HTTP ${resRes.status} al leer talox_resumen`);
