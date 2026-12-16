@@ -12,7 +12,7 @@
 (function () {
   if (window.TaloXTiempo) return;
   var SB = 'https://afukapkxnllsqbrmjbig.supabase.co';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmdWthcGt4bmxsc3Ficm1qYmlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3MTgxMzgsImV4cCI6MjEwODI5NDEzOH0.mZFeA5KmWxcB-Y6jpV_w49l51vvvOLLrJLH_ynS7trY';
+  var KEY = 'sb_publishable_djDzMqWfJl-G3tXL0C4ayg_ZNFB7o-D';
   var TICK = 5;            // segundos entre mediciones
   var ENVIAR_CADA = 30;    // segundos entre envíos mientras la pantalla se usa
   var VENTANA_ACTIVA = 60; // segundos desde la última interacción para seguir contando como activo
@@ -60,7 +60,7 @@
     try {
       fetch(SB + '/rest/v1/rpc/uso_pantalla_latido', {
         method: 'POST', keepalive: true,
-        headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + (jwt || KEY) },
+        headers: jwt ? { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + jwt } : { 'Content-Type': 'application/json', apikey: KEY },
         body: JSON.stringify({ p: cuerpo() })
       }).catch(function () { enviado = { a: -1, t: -1 }; });
     } catch (e) {}
