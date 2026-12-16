@@ -2245,6 +2245,16 @@ Búscalo en la carpeta de entregables de Drive o avisa al equipo de TaloX para r
 
 
     
+
+    // Pantallas de decisión servidas por n8n: se abren a través de acceso/ir.html, que usa la sesión
+    // de TaloX para pedir un pase y abre la pantalla con él (n8n aísla sus páginas y no ve la sesión).
+    document.addEventListener('click', function (ev) {
+      const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!a) return;
+      const h = a.href || '';
+      if (h.indexOf('https://inteligencia-xternum.app.n8n.cloud/webhook/') !== 0) return;
+      a.href = new URL('acceso/ir.html', window.location.href).toString() + '?a=' + encodeURIComponent(h);
+    }, true);
   </script>
 </body>
 </html>
