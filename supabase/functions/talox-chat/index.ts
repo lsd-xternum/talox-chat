@@ -1,33 +1,82 @@
 import { createClient } from "npm:@supabase/supabase-js@2.39.3";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-key",
+// Seguridad (v26):
+// - Solo responde a consultores con sesión iniciada en TaloX y correo de un dominio permitido
+//   (talox_config.auth_dominios_permitidos, separado por comas; por defecto xternum.com).
+// - La clave de Anthropic sale solo de los secretos de Supabase: no se acepta del pedido.
+// - El pedido no puede cambiar el prompt de sistema ni el tope de tokens.
+// - CORS limitado a los orígenes de la web de TaloX (secreto TALOX_ORIGENES, separado por comas).
+const ORIGENES = (Deno.env.get("TALOX_ORIGENES") || "https://lsd-xternum.github.io")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const corsPara = (req: Request) => {
+  const origen = req.headers.get("origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ORIGENES.includes(origen) ? origen : ORIGENES[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
 };
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsPara(req);
+  const responder = (cuerpo: unknown, status = 200) =>
+    new Response(JSON.stringify(cuerpo), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return responder({ error: "Método no permitido." }, 405);
+  }
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const apiKey =
-      req.headers.get("x-api-key") ||
-      body.apiKey ||
-      Deno.env.get("ANTHROPIC_API_KEY");
-
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: "Falta ANTHROPIC_API_KEY en Supabase Secrets." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
-    }
-
     // 1. Conexión a Supabase (Service Role para leer metadatos del sistema)
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const supabase = createClient(supabaseUrl, supabaseKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    // 1a. Identidad: token de la sesión del consultor (la clave pública anónima no alcanza).
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!token) {
+      return responder({ error: "Iniciá sesión en TaloX para usar el chat.", codigo: "sin_sesion" }, 401);
+    }
+    const { data: authData, error: authErr } = await supabase.auth.getUser(token);
+    const usuario = authData?.user;
+    if (authErr || !usuario || !usuario.email) {
+      return responder({ error: "Tu sesión no es válida o venció. Volvé a iniciar sesión en TaloX.", codigo: "sesion_invalida" }, 401);
+    }
+
+    const { data: filaDominios } = await supabase
+      .from("talox_config")
+      .select("valor, activo")
+      .eq("id", "auth_dominios_permitidos")
+      .maybeSingle();
+    const dominios = String((filaDominios && filaDominios.activo !== false && filaDominios.valor) || "xternum.com")
+      .split(",")
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean);
+    const dominioUsuario = usuario.email.split("@").pop()!.toLowerCase();
+    const correoConfirmado = Boolean(usuario.email_confirmed_at || (usuario as any).confirmed_at);
+    if (!dominios.includes(dominioUsuario) || !correoConfirmado) {
+      return responder({ error: "Esta cuenta no tiene acceso a TaloX. Entrá con tu cuenta de XTERNUM.", codigo: "sin_acceso" }, 403);
+    }
+
+    // 1b. Clave de Anthropic: solo desde los secretos de Supabase.
+    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!apiKey) {
+      return responder({ error: "Falta ANTHROPIC_API_KEY en Supabase Secrets." }, 500);
+    }
+
+    const body = await req.json().catch(() => ({}));
 
     const safeSelect = async (table: string, columns = "*") => {
       try {
@@ -84,9 +133,12 @@ Deno.serve(async (req: Request) => {
       return `${cabecera}\n  Plantillas (entregables, en orden):\n${lineas}`;
     }).join("\n");
 
-    // 3. Prompt base
+    // 3. Prompt base: solo desde talox_config (el pedido no puede reemplazarlo).
     const promptRow = configData.find((r: any) => r.id === "system_prompt");
-    const basePrompt = promptRow?.valor || body.system || "";
+    const basePrompt = promptRow?.valor || "";
+    if (!basePrompt) {
+      return responder({ error: "Falta el prompt de sistema (talox_config.system_prompt)." }, 500);
+    }
 
     // Los clientes salen de la tabla clientes (que nace de la lista de cuentas de Asana); las carpetas de Drive cuelgan de ellos.
     const clientes = [...new Set(clientesData.filter((c: any) => c.activo !== false).map((c: any) => c.nombre).filter(Boolean))].sort();
@@ -122,8 +174,8 @@ ${
 `;
 
     // 5. Sanitizar mensajes para Anthropic
-    let sanitizedMessages = (body.messages || []).filter(
-      (m: any) => m.role === "user" || m.role === "assistant"
+    let sanitizedMessages = (Array.isArray(body.messages) ? body.messages : []).filter(
+      (m: any) => m && (m.role === "user" || m.role === "assistant")
     );
     while (sanitizedMessages.length > 0 && sanitizedMessages[0].role === "assistant") {
       sanitizedMessages.shift();
@@ -177,13 +229,42 @@ ${especificas || "(ninguna)"}
       // la sugerencia es una ayuda: si falla, el chat sigue sin candidatos
     }
 
-    const systemFinal = `${basePrompt}\n\n${contextoSupabase}${contextoPropuestas}`;
+    // 5c. Encuadre por datos: el sistema comprueba qué falta (encuadre_campos / encuadre_faltantes) y se lo pasa al modelo.
+    //     No aplica a la línea de propuestas comerciales (ya tiene su propio bloque).
+    let contextoEncuadre = "";
+    try {
+      const enc = body.encuadre;
+      if (!contextoPropuestas && enc && typeof enc === "object" && enc.clase !== "propuesta") {
+        const limpio: Record<string, string> = {};
+        for (const k of ["cliente", "clase", "producto", "objetivo"]) {
+          limpio[k] = typeof enc[k] === "string" ? enc[k].slice(0, 400) : "";
+        }
+        const { data: falt, error: faltErr } = await supabase.rpc("encuadre_faltantes", { p_encuadre: limpio });
+        if (!faltErr && falt) {
+          const lista = ((falt as any).faltan || []) as any[];
+          contextoEncuadre = lista.length
+            ? `
+---
+ENCUADRE ACTUAL (comprobado por el sistema ANTES de tu respuesta). Faltan estos datos para habilitar el botón de lanzamiento:
+${lista.map((f: any) => `- ${f.etiqueta}: ${f.pregunta}`).join("\n")}
+Deduce primero del mensaje del consultor, de la tarea de Asana y del contexto todo lo que puedas. Pregunta, en un solo mensaje breve, únicamente lo que no puedas deducir. No inventes valores.
+---
+`
+            : `
+---
+ENCUADRE ACTUAL (comprobado por el sistema): no falta ningún dato. Confirma el encuadre en una línea y no hagas más preguntas.
+---
+`;
+        }
+      }
+    } catch (_) {
+      // si la comprobación falla, el chat sigue como antes
+    }
+
+    const systemFinal = `${basePrompt}\n\n${contextoSupabase}${contextoPropuestas}${contextoEncuadre}`;
 
     if (sanitizedMessages.length === 0) {
-      return new Response(JSON.stringify({ error: "No hay mensajes de usuario válidos para procesar." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
+      return responder({ error: "No hay mensajes de usuario válidos para procesar." }, 400);
     }
 
     // 6. Modelo: se resuelve desde el registro de roles (rol "conversacional"): modelo principal y respaldo.
@@ -224,8 +305,9 @@ ${especificas || "(ninguna)"}
     }
 
     const uniqueCandidates = [...new Set(modelCandidates)];
-    const maxTokens = body.max_tokens || registryMaxTokens || 4096;
-    let attemptLogs: string[] = [];
+    // El tope de tokens lo fija el registro de roles, no el pedido.
+    const maxTokens = registryMaxTokens || 4096;
+    const attemptLogs: string[] = [];
 
     for (const model of uniqueCandidates) {
       try {
@@ -266,19 +348,14 @@ ${especificas || "(ninguna)"}
             finalText = rawText ? `${fallback}\n\n${rawText}` : fallback;
           }
 
-          return new Response(
-            JSON.stringify({
-              ...data,
-              content: [{ type: "text", text: finalText }],
-              text: finalText,
-              reply: finalText,
-              active_model: model,
-              model_source: origenModelo
-            }),
-            {
-              headers: { ...corsHeaders, "Content-Type": "application/json" }
-            }
-          );
+          return responder({
+            ...data,
+            content: [{ type: "text", text: finalText }],
+            text: finalText,
+            reply: finalText,
+            active_model: model,
+            model_source: origenModelo
+          });
         }
 
         attemptLogs.push(`[${model}: ${data.error?.message || res.status}]`);
@@ -287,29 +364,15 @@ ${especificas || "(ninguna)"}
         const tipo = data.error?.type;
         const reintentable = tipo === "not_found_error" || tipo === "overloaded_error" || tipo === "rate_limit_error" || tipo === "api_error" || res.status >= 500 || data.error?.message?.includes("model:");
         if (!reintentable) {
-          return new Response(JSON.stringify({ error: data.error?.message || "Error en Anthropic", model_tested: model }), {
-            status: res.status,
-            headers: { ...corsHeaders, "Content-Type": "application/json" }
-          });
+          return responder({ error: data.error?.message || "Error en Anthropic", model_tested: model }, res.status);
         }
       } catch (err: any) {
         attemptLogs.push(`[${model}: ${err.message}]`);
       }
     }
 
-    return new Response(
-      JSON.stringify({
-        error: `Ningún modelo respondió. Intentos: ${attemptLogs.join(" | ")}`
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      }
-    );
+    return responder({ error: `Ningún modelo respondió. Intentos: ${attemptLogs.join(" | ")}` }, 500);
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+    return responder({ error: err.message }, 500);
   }
 });
