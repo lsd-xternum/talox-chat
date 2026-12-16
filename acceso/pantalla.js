@@ -11,6 +11,8 @@
   'use strict';
   var pase = '';
   try { pase = new URLSearchParams(window.location.search).get('tx') || ''; } catch (e) {}
+  // Las pantallas que navegan por código (location) pasan la dirección por acá para no perder el pase.
+  window.taloxConPase = function (url) { return url; };
   if (!pase) return;
 
   var BASES = [
@@ -29,6 +31,8 @@
       return url;
     }
   }
+
+  window.taloxConPase = conPase;
 
   // fetch
   if (window.fetch) {

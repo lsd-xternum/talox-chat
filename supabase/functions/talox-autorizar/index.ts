@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.39.3";
 
 // talox-autorizar: verificación común para las entradas de n8n (webhooks).
 // Solo la llaman los flujos de n8n con la credencial de servicio de Supabase.
-// Recibe { sesion: "<Authorization>", cookie: "<encabezado Cookie>" } y responde
+// Recibe { sesion: "<Authorization>" } o { pase: "<?tx= de la pantalla>" } y responde
 // { autorizado: true, email, nombre, user_id } o { autorizado: false, motivo }.
 // Un consultor autorizado tiene sesión válida de TaloX y correo confirmado de un dominio
 // de talox_config.auth_dominios_permitidos (la misma regla que el chat y las tablas).
@@ -40,19 +40,27 @@ Deno.serve(async (req: Request) => {
   }
 
   const body = await req.json().catch(() => ({}));
-  // La sesión llega en el encabezado Authorization (web de TaloX) o en la cookie talox_sesion
-  // (pantallas servidas por n8n). n8n reenvía ambos tal cual.
-  const deCookie = String(body?.cookie || "")
-    .split(/;\s*/)
-    .map((c) => c.split("="))
-    .filter((p) => p[0] === "talox_sesion")
-    .map((p) => { try { return decodeURIComponent(p.slice(1).join("=")); } catch (_) { return ""; } })[0] || "";
-  const sesion = (String(body?.sesion || "").replace(/^Bearer\s+/i, "").trim()) || deCookie.trim();
-  if (!sesion) return json({ autorizado: false, motivo: "sin_sesion" });
+  // La sesión llega en el encabezado Authorization (web de TaloX). Las pantallas servidas por n8n
+  // mandan en su lugar el pase (?tx=) que emitió talox-pase.
+  const sesion = String(body?.sesion || "").replace(/^Bearer\s+/i, "").trim();
+  const pase = String(body?.pase || "").trim();
 
   const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Pantallas servidas por n8n: la identidad llega en un pase emitido por talox-pase a partir
+  // de la sesión del consultor (las páginas de n8n están aisladas y no tienen sesión propia).
+  if (!sesion && pase) {
+    const { data: p } = await supabase
+      .from("pases_pantalla")
+      .select("email, nombre, user_id, vence_el")
+      .eq("pase", pase)
+      .maybeSingle();
+    if (!p || new Date(p.vence_el).getTime() < Date.now()) return json({ autorizado: false, motivo: "pase_vencido" });
+    return json({ autorizado: true, email: p.email, nombre: p.nombre, user_id: p.user_id, via: "pase" });
+  }
+  if (!sesion) return json({ autorizado: false, motivo: "sin_sesion" });
 
   // 2. La sesión tiene que ser válida.
   const { data, error } = await supabase.auth.getUser(sesion);
