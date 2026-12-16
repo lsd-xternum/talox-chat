@@ -51,7 +51,7 @@
     var css = document.createElement('style');
     css.id = 'talox-acceso-css';
     css.textContent = [
-      'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f4f6;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2230}',
+      'html{height:100%}body{margin:0;min-height:100%;display:flex;align-items:center;justify-content:center;background:#f3f4f6;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2230}',
       '.ta-card{background:#fff;border:1px solid #d9dce3;border-radius:14px;padding:28px 30px;max-width:420px;margin:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}',
       '.ta-card h1{font-size:20px;margin:0 0 8px}',
       '.ta-card p{margin:0 0 18px;color:#4a5263}',
@@ -100,7 +100,7 @@
   function puerta(cliente) {
     var entrar = function () {
       try { sessionStorage.removeItem('talox_acceso_intentos'); } catch (e) {}
-      cliente.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+      cliente.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname + window.location.search } });
     };
     var salir = function () {
       borrarCookie();
@@ -131,6 +131,11 @@
   }
 
   // ---------- Arranque ----------
+  // Si la dirección llegó con '##access_token' (un '#' de más), se corrige para que la sesión se lea.
+  if (window.location.hash.indexOf('##') === 0) {
+    try { history.replaceState(null, '', window.location.href.replace('##', '#')); } catch (e) {}
+  }
+
   cargarSupabase(function () {
     var cliente = window.supabase.createClient(SB_URL, SB_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
