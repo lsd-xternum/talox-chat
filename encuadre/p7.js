@@ -50,7 +50,7 @@
     m.className = 'msg'; m.textContent = 'Buscando y leyendo documentos… puede tardar uno o dos minutos; no cierres la página.';
     $('conffuentes').disabled = true;
     return post('/propuesta-fuentes', { propuesta_id: D.propuesta_id, forzar: !!forzar }).then(function () {
-      location.replace(location.pathname + '?propuesta_id=' + encodeURIComponent(D.propuesta_id) + '&paso=fuentes&buscado=1');
+      location.replace((window.taloxConPase || String)(location.origin + location.pathname + '?propuesta_id=' + encodeURIComponent(D.propuesta_id) + '&paso=fuentes&buscado=1'));
     }).catch(function () {
       buscando = false; $('conffuentes').disabled = false;
       m.className = 'msg err'; m.textContent = 'La búsqueda sigue en curso. Esperá un minuto y recargá la página.';

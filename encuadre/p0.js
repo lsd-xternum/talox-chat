@@ -627,7 +627,7 @@
     post('/com-propuesta-confirmar', armarBody()).then(function (r) {
       if (!(r && r.ok)) { msg.className = 'msg err'; msg.textContent = (r && r.error) || 'No se pudo guardar.'; return; }
       // El paso siguiente lo decide Supabase (en licitaciones, primero el contrato); si falla, va al trabajo a realizar.
-      var irA = function (u) { window.location.href = u; };
+      var irA = function (u) { window.location.href = (window.taloxConPase || String)(u); };
       var porDefecto = D.webhook + '/com-propuesta-trabajo?propuesta_id=' + P.id;
       fetch(D.webhook + '/com-propuesta-paso?propuesta_id=' + encodeURIComponent(P.id)).then(function (x) { return x.json(); }).then(function (j) {
         var sg = j && j.siguiente;
@@ -685,7 +685,7 @@
     document.body.appendChild(cap);
     var cuenta = $('ir-cuenta') || cap.querySelector('#ir-cuenta');
     var tick = function () {
-      if (seg <= 0) { window.location.href = DEST; return; }
+      if (seg <= 0) { window.location.href = (window.taloxConPase || String)(DEST); return; }
       cuenta.textContent = 'Te llevo a TaloX en ' + seg + (seg === 1 ? ' segundo' : ' segundos');
       seg--; setTimeout(tick, 1000);
     };
