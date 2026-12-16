@@ -1636,7 +1636,7 @@ if (esEncargoInterno) {
             solicitante_nombre: sol.nombre || null,
             solicitante_email: sol.email || null
           };
-          const resp = await fetch(base + '/com-propuesta-nueva', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+          const resp = await fetch(base + '/com-propuesta-nueva', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((currentUserSession && currentUserSession.access_token) || '') }, body: JSON.stringify(cuerpo) });
           const d = await resp.json().catch(() => ({}));
           if (!resp.ok || !d.ok) throw new Error((d && d.error) || ('HTTP ' + resp.status));
           const msgProp = `📄 **Propuesta lanzada para ${escHtml(clienteActual)}**${payload.lead_nombre ? ' · ' + escHtml(payload.lead_nombre) : ''}.
@@ -1682,7 +1682,7 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
       try {
         const response = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((currentUserSession && currentUserSession.access_token) || '') },
           body: JSON.stringify(payload)
         });
 
