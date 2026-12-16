@@ -855,11 +855,12 @@
 
   <script>
     const DEFAULT_SB_URL = "https://afukapkxnllsqbrmjbig.supabase.co";
-    const DEFAULT_SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmdWthcGt4bmxsc3Ficm1qYmlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3MTgxMzgsImV4cCI6MjEwODI5NDEzOH0.mZFeA5KmWxcB-Y6jpV_w49l51vvvOLLrJLH_ynS7trY";
+    const DEFAULT_SB_KEY = "sb_publishable_djDzMqWfJl-G3tXL0C4ayg_ZNFB7o-D";
     const DEFAULT_WEBHOOK_URL = "https://inteligencia-xternum.app.n8n.cloud/webhook/talox-intake";
 
     function getSbUrl() { return (localStorage.getItem("talox_sb_url") || DEFAULT_SB_URL).replace(/\/$/, ""); }
-    function getSbKey() { return localStorage.getItem("talox_sb_key") || DEFAULT_SB_KEY; }
+    // Solo se acepta una clave publicable guardada: las claves heredadas (eyJ...) se retiran.
+    function getSbKey() { const k = localStorage.getItem("talox_sb_key") || ""; return k.indexOf("sb_publishable_") === 0 ? k : DEFAULT_SB_KEY; }
     function getWebhookUrl() { return localStorage.getItem("talox_webhook_url") || DEFAULT_WEBHOOK_URL; }
 
     const supabaseClient = window.supabase.createClient(getSbUrl(), getSbKey());
@@ -1081,9 +1082,8 @@
         if (url && key) {
           try {
             // Con la sesión del consultor: la tabla ya no se puede leer con la clave pública anónima.
-            const token = currentUserSession ? currentUserSession.access_token : key;
             const res = await fetch(`${url}/rest/v1/solicitudes_talox?solicitud_id=eq.${encodeURIComponent(solicitudId)}&select=*`, {
-              headers: { "apikey": key, "Authorization": `Bearer ${token}` }
+              headers: currentUserSession ? { "apikey": key, "Authorization": `Bearer ${currentUserSession.access_token}` } : { "apikey": key }
             });
 
             if (res.ok) {
@@ -1229,8 +1229,8 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
 
       try {
         // Con la sesión del consultor: las funciones del muro ya no se pueden llamar con la clave pública anónima.
-        const token = currentUserSession ? currentUserSession.access_token : key;
-        const headers = { "apikey": key, "Authorization": `Bearer ${token}` };
+        // La clave publicable no es un JWT: sin sesión no se manda Authorization.
+        const headers = currentUserSession ? { "apikey": key, "Authorization": `Bearer ${currentUserSession.access_token}` } : { "apikey": key };
         // Conteos vía RPC (SECURITY DEFINER, solo devuelve cifras): no depende de leer las tablas con la clave anon.
         const resRes = await fetch(`${url}/rest/v1/rpc/talox_resumen`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}" });
         if (!resRes.ok) throw new Error(`HTTP ${resRes.status} al leer talox_resumen`);
@@ -1492,7 +1492,7 @@ if (esEncargoInterno) {
       }
       if (sanitizedMessages.length === 0) throw new Error("No hay mensajes de usuario para enviar.");
 
-      const authToken = currentUserSession ? currentUserSession.access_token : key;
+      const authToken = currentUserSession ? currentUserSession.access_token : '';
 
       const res = await fetch(`${url}/functions/v1/talox-chat`, {
         method: "POST",
