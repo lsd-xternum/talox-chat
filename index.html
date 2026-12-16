@@ -1080,8 +1080,10 @@
 
         if (url && key) {
           try {
-            const res = await fetch(`${url}/rest/v1/solicitudes_talox?solicitud_id=eq.${solicitudId}&select=*`, {
-              headers: { "apikey": key, "Authorization": `Bearer ${key}` }
+            // Con la sesión del consultor: la tabla ya no se puede leer con la clave pública anónima.
+            const token = currentUserSession ? currentUserSession.access_token : key;
+            const res = await fetch(`${url}/rest/v1/solicitudes_talox?solicitud_id=eq.${encodeURIComponent(solicitudId)}&select=*`, {
+              headers: { "apikey": key, "Authorization": `Bearer ${token}` }
             });
 
             if (res.ok) {
