@@ -506,7 +506,7 @@
       });
       var opb = { numero: i + 1, nombre: o.nombre, alcance: o.alcance, parametros: (estructuraLista() ? paramsGuardar(i) : o.params) }; if (estructuraLista() || P.presupuesto_validado_el) opb.lineas = ls; ops.push(opb);
     }
-    return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, servicio_base: st.base || '', opciones: ops, por: por };
+    return { propuesta_id: P.id, lead_gid: st.lead || null, tipo_propuesta: st.tipo, producto_codigo: st.producto, num_opciones: st.n, incluye_dedicacion: $('dedicacion').checked, antecedentes: (window.__ANT__ ? window.__ANT__.body() : undefined), foco_antecedentes: $('foco').value, servicio_base: st.base || '', opciones: ops, aprobador: $('aprobador').value.trim(), por: por };
   };
 
   // El paso siguiente lo decide Supabase (propuesta_com_paso): si falla, queda el enlace al trabajo a realizar.
@@ -643,6 +643,7 @@
     if (faltaBase()) { msg.className = 'msg err'; msg.textContent = 'Elegí el servicio base (o A medida).'; return; }
     if (tp.requiere_especifica && !st.producto) { msg.className = 'msg err'; msg.textContent = 'Elegí la propuesta específica.'; return; }
     if (!por) { msg.className = 'msg err'; msg.textContent = 'Escribí tu nombre para confirmar.'; return; }
+    if (!$('aprobador').value.trim()) { msg.className = 'msg err'; msg.textContent = 'Escribí quién aprueba la propuesta (o «yo» si la aprobás vos).'; return; }
     if (validar) {
       for (var i = 0; i < st.n; i++) {
         var vacias = st.op[i].lineas.filter(function (l) { return String(l.actividad || '').trim() !== '' && (totLinea(l) <= 0 || num(l.cantidad) <= 0); });
@@ -705,12 +706,20 @@
         if (vac) m.push('la opción ' + (i + 1) + ' tiene ' + vac + (vac === 1 ? ' actividad' : ' actividades') + ' sin horas o sin cantidad');
       }
     }
+    if (!$('aprobador').value.trim()) m.push('escribí quién aprueba la propuesta');
     if (!$('por').value.trim()) m.push('escribí tu nombre');
     return m;
   };
   $('dedicacion').checked = !!P.incluye_dedicacion;
   $('foco').value = P.foco_antecedentes || '';
-  if (enviada) { $('confirmar').disabled = true; $('validar').disabled = true; $('estado').textContent = 'Esta propuesta ya fue enviada: no se puede modificar.'; }
+  // Quién aprueba la propuesta: TaloX le crea la tarea de revisión en la tarjeta de la oportunidad cuando el documento está listo.
+  (function () {
+    var sec = $('foco').parentNode; var s6 = document.createElement('div'); s6.className = 'sec';
+    s6.innerHTML = '<h2><span class=num>6</span>Quién aprueba</h2><p class=ayuda>Escribí nombre y apellido de quien revisa y aprueba la propuesta cuando esté lista. Si la aprobás vos, escribí «yo». Le llega una tarea de revisión en la tarjeta de la oportunidad.</p><input type=text id=aprobador placeholder=' + Q + 'nombre y apellido, o yo' + Q + '>';
+    sec.parentNode.insertBefore(s6, sec.nextSibling);
+    if (P.aprobador && P.aprobador.nombre) $('aprobador').value = P.aprobador.nombre;
+  })();
+  if (enviada) { $('aprobador').disabled = true; $('confirmar').disabled = true; $('validar').disabled = true; $('estado').textContent = 'Esta propuesta ya fue enviada: no se puede modificar.'; }
   window.__PRES_FALTA__ = function () {
     var r = { opciones: st.n, sinHoras: 0, porOpcion: [] };
     for (var i = 0; i < st.n; i++) { var c = 0; (st.op[i].lineas || []).forEach(function (l) { if (String(l.actividad || '').trim() !== '' && totLinea(l) <= 0) c++; }); r.porOpcion.push(c); r.sinHoras += c; }
