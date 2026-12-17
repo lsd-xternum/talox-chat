@@ -933,6 +933,7 @@
       referencias: {},
       estado_encuadre: "en_definicion",
       aprobador: "",
+      proyecto_asana: "",
       bloqueadores: [],
       plan_agente: []
     };
@@ -1199,7 +1200,7 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
         producto_codigo: "", producto_nombre: "", plantillas_propuestas: [],
         linea: "", lead_gid: "", lead_nombre: "", tipo_propuesta: "",
         mandato_operativo: {}, solicitante: payload.solicitante || {}, referencias: {},
-        estado_encuadre: "en_definicion", aprobador: "", bloqueadores: [], plan_agente: []
+        estado_encuadre: "en_definicion", aprobador: "", proyecto_asana: "", bloqueadores: [], plan_agente: []
       };
 
       localStorage.removeItem("talox_session_history");
@@ -1270,7 +1271,8 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
         clase: payload.linea === 'propuesta' ? 'propuesta' : (cliente ? (interno ? (payload.producto_codigo ? 'interno' : 'consulta') : 'entregable') : ''),
         producto: payload.producto_codigo || '',
         objetivo: objetivo && objetivo !== 'Sin descripción' ? objetivo : '',
-        aprobador: payload.aprobador ? String(payload.aprobador).trim() : ''
+        aprobador: payload.aprobador ? String(payload.aprobador).trim() : '',
+        proyecto_asana: payload.proyecto_asana ? String(payload.proyecto_asana).trim() : ''
       };
     }
     const firmaEncuadre = (e) => JSON.stringify(e);
@@ -1561,6 +1563,7 @@ if (esEncargoInterno) {
             if (parsedState.producto_codigo) payload.producto_codigo = parsedState.producto_codigo;
             if (parsedState.producto_nombre) payload.producto_nombre = parsedState.producto_nombre;
             if (typeof parsedState.aprobador === 'string' && parsedState.aprobador.trim()) payload.aprobador = parsedState.aprobador.trim();
+            if (typeof parsedState.proyecto_asana === 'string' && parsedState.proyecto_asana.trim()) payload.proyecto_asana = parsedState.proyecto_asana.trim();
             if (parsedState.linea) payload.linea = parsedState.linea;
             if (parsedState.tipo_propuesta) payload.tipo_propuesta = String(parsedState.tipo_propuesta);
             if (payload.linea === 'propuesta') {
