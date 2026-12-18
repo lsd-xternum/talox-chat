@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TaloX · XTERNUM</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" href="favicon-180.png">
   
@@ -1005,6 +1006,69 @@
       if (muroListo) iniciarMuro();
     }
 
+    // Permiso de Drive de la persona para que el chat cree documentos y planillas con su propia cuenta.
+    // Dura una hora, vive solo en la memoria de esta página y se manda al chat en x-google-token.
+    const GOOGLE_CLIENT_ID = '67097486926-uaotlael6a5bbutbksgmlrkmgvgsl3r3.apps.googleusercontent.com';
+    let driveTokenPersona = { valor: null, vence: 0 };
+    function driveTokenVigente() {
+      return driveTokenPersona.valor && Date.now() < driveTokenPersona.vence - 60000 ? driveTokenPersona.valor : null;
+    }
+    function pedirPermisoDriveGoogle() {
+      return new Promise((resolve, reject) => {
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+          reject(new Error('No se pudo cargar el servicio de permisos de Google. Recargá la página.'));
+          return;
+        }
+        const email = (currentUserSession && currentUserSession.user && currentUserSession.user.email) || '';
+        const cliente = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: 'https://www.googleapis.com/auth/drive',
+          hint: email,
+          hd: 'xternum.com',
+          callback: (r) => {
+            if (r && r.access_token) {
+              driveTokenPersona = { valor: r.access_token, vence: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+              resolve(r.access_token);
+            } else {
+              reject(new Error((r && (r.error_description || r.error)) || 'Google no dio el permiso.'));
+            }
+          },
+          error_callback: (e) => reject(new Error(e && e.type === 'popup_closed'
+            ? 'Cerraste la ventana de permisos de Google.'
+            : 'Google no pudo abrir la ventana de permisos. Revisá que el navegador no bloquee las ventanas emergentes.'))
+        });
+        cliente.requestAccessToken({ prompt: '' });
+      });
+    }
+    function agregarBotonPermisoDrive(bubble) {
+      const caja = document.createElement('div');
+      caja.style.marginTop = '10px';
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'btn-exec';
+      boton.style.cssText = 'width:auto;padding:9px 16px';
+      boton.textContent = 'Dar permiso de Drive';
+      const aviso = document.createElement('div');
+      aviso.style.cssText = 'margin-top:6px;font-size:12px;color:var(--xt-texto-muted)';
+      aviso.textContent = 'Es un permiso de Google de una hora. Solo lo usa este chat para crear archivos con tu cuenta.';
+      boton.onclick = async () => {
+        boton.disabled = true;
+        try {
+          await pedirPermisoDriveGoogle();
+          caja.remove();
+          document.getElementById('chatInput').value = 'Ya di el permiso de Drive. Continuá con lo que estabas haciendo.';
+          handleSend();
+        } catch (err) {
+          boton.disabled = false;
+          aviso.style.color = 'var(--xt-alerta)';
+          aviso.textContent = err.message;
+        }
+      };
+      caja.appendChild(boton);
+      caja.appendChild(aviso);
+      bubble.appendChild(caja);
+    }
+
     async function loginConGoogle() {
       const redirectUri = window.location.origin + window.location.pathname;
       const { error } = await supabaseClient.auth.signInWithOAuth({
@@ -1505,7 +1569,8 @@ if (esEncargoInterno) {
         headers: {
           "apikey": key,
           "Authorization": `Bearer ${authToken}`,
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          ...(driveTokenVigente() ? { "x-google-token": driveTokenVigente() } : {})
         },
         body: JSON.stringify({ messages: sanitizedMessages, encuadre: payload.linea === 'propuesta' ? null : encuadreActual() })
       });
@@ -1516,7 +1581,7 @@ if (esEncargoInterno) {
       }
 
       const data = await res.json();
-      return { text: data.text || data.content?.[0]?.text || data.respuesta_arquitecto || "" };
+      return { text: data.text || data.content?.[0]?.text || data.respuesta_arquitecto || "", necesitaPermisoDrive: data.necesita_permiso_drive === true };
     }
 
     async function handleSend(e) {
@@ -1592,6 +1657,7 @@ if (esEncargoInterno) {
         const textoLimpio = typeof displayText === 'string' ? displayText.replace(/\\n/g, '\n') : displayText;
         bubble.innerHTML = marked.parse(textoLimpio);
         enhanceCodeBlocks(bubble);
+        if (result.necesitaPermisoDrive) agregarBotonPermisoDrive(bubble);
         
         conversationHistory.push({ role: "assistant", content: fullReply });
         saveSessionState();
