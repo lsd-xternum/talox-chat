@@ -148,6 +148,8 @@
   // Aprobar con HITL 1: si no hay ningún archivo seleccionado, la página pregunta si continuar sin insumos del cliente
   if (typeof originales.enviarAprobacion === 'function') {
     window.enviarAprobacion = function () {
+      // Las puertas del motor validan primero lo obligatorio (plantilla, datos, nivel): así el aviso de lo que falta llega antes que la pregunta por los archivos.
+      if (typeof window.validarAntesDeAprobar === 'function' && !window.validarAntesDeAprobar()) return;
       var sels = document.querySelectorAll('.selector-rol-archivo');
       var alguno = Array.prototype.some.call(sels, function (s) { return s.value !== 'omitir'; });
       if (sels.length > 0 && !alguno) {
