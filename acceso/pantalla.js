@@ -20,6 +20,17 @@
       (document.head || document.documentElement).appendChild(t);
     }
   } catch (e) {}
+  // Marca de XTERNUM (franja y logo) en las pantallas de TaloX-Com: acceso/marca.js.
+  try {
+    if (!document.querySelector('script[src*="acceso/marca.js"]')) {
+      var propioM = document.currentScript && document.currentScript.src;
+      var baseM = propioM ? propioM.replace(/acceso\/pantalla\.js.*$/, '') : 'https://lsd-xternum.github.io/talox-chat/';
+      var m = document.createElement('script');
+      m.src = baseM + 'acceso/marca.js?v=1';
+      m.async = true;
+      (document.head || document.documentElement).appendChild(m);
+    }
+  } catch (e) {}
   var pase = '';
   try { pase = new URLSearchParams(window.location.search).get('tx') || ''; } catch (e) {}
   // Las pantallas que navegan por código (location) pasan la dirección por acá para no perder el pase.
