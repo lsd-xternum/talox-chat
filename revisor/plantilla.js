@@ -87,6 +87,20 @@
     return '<label class="chk val"><input type="checkbox" data-ruta="' + ruta + '" data-validar="1"' + (v ? ' checked' : '') + '> Validado</label>' + detalle;
   }
 
+  // Instrucción para TaloX. Si cambió en el documento de Drive, el contrato conserva la anterior y la persona decide cuál queda:
+  // hasta que lo haga, el elemento no se puede validar. Al validar, la instrucción final se escribe también en el documento.
+  function instruccionHtml(ruta, o, textoAyuda, estilo) {
+    var h = '<div class="cmp"' + (estilo ? ' style="' + estilo + '"' : '') + '><label class="t">Instrucción para TaloX</label>';
+    if (o.instruccion_anterior == null) {
+      return h + ayuda(textoAyuda) + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(o.instruccion || '') + '</textarea></div>';
+    }
+    h += '<div class="cambio-instr"><b>Esta instrucción cambió en el documento de Drive.</b> Decide cuál queda. Lo que dejes aquí se escribe también en el documento cuando valides, para que ambos digan lo mismo.';
+    h += '<div class="dos-versiones"><div><span class="t2">Anterior (la que estaba validada)</span><div class="txt-instr">' + (esc(o.instruccion_anterior).replace(/\n/g, '<br>') || '<i>(vacía)</i>') + '</div><button type="button" class="mini" data-usar-instr="anterior" data-ruta="' + ruta + '">Mantener la anterior</button></div>';
+    h += '<div><span class="t2">Nueva (la que está en Drive)</span><div class="txt-instr">' + (esc(o.instruccion).replace(/\n/g, '<br>') || '<i>(vacía)</i>') + '</div><button type="button" class="mini" data-usar-instr="nueva" data-ruta="' + ruta + '">Usar la nueva</button></div></div>';
+    h += '<label class="t" style="margin-top:10px;">Instrucción final</label><textarea data-ruta="' + ruta + '" data-k="instruccion" placeholder="Usa uno de los botones de arriba, o escribe aquí la instrucción final."></textarea></div></div>';
+    return h;
+  }
+
   function campoHtml(ruta, c, esBloque) {
     var validado = (c.validacion && c.validacion.estado) === 'validado';
     var ext = c.extension_palabras && c.extension_palabras.valor != null ? c.extension_palabras.valor : '';
@@ -97,7 +111,7 @@
     h += '</div><div>' + validadoHtml(ruta, c) + '</div></div>';
     h += '<div class="campo-cuerpo">';
     h += '<div class="ancla">' + esc(c.ancla || '') + '</div>';
-    h += '<div class="cmp"><label class="t">Instrucción para TaloX</label>' + ayuda('Qué debe escribir TaloX en este campo. Explícaselo como a un colega: qué incluir, con qué enfoque y qué evitar. Si el documento ya traía una instrucción, aparece aquí; puedes ajustarla.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(c.instruccion || '') + '</textarea></div>';
+    h += instruccionHtml(ruta, c, 'Qué debe escribir TaloX en este campo. Explícaselo como a un colega: qué incluir, con qué enfoque y qué evitar. Si el documento ya traía una instrucción, aparece aquí; puedes ajustarla.');
     h += '<div class="fila">';
     var ov = etiquetaVoc('origen', c.origen);
     if (!ov || origenAbierto[ruta]) {
@@ -126,7 +140,7 @@
     h += '<div class="campo-cab"><div><span class="etq">Tabla: ' + esc(t.etiqueta || t.id) + '</span><span class="id">' + esc(t.id) + '</span>' + sugeridoHtml(t) + '</div><div>' + validadoHtml(ruta, t) + '</div></div>';
     h += '<div class="campo-cuerpo"><div class="ancla">' + esc(t.ancla || '') + '</div>';
     h += '<div class="cmp"><label class="t">Columnas</label><div class="hint">' + (cols || '(sin columnas detectadas)') + '</div></div>';
-    h += '<div class="cmp"><label class="t">Instrucción para TaloX</label>' + ayuda('Cómo completar esta tabla: qué filas incluir, qué debe ir en cada columna y qué evitar.') + '<textarea data-ruta="' + ruta + '" data-k="instruccion">' + esc(t.instruccion || '') + '</textarea></div>';
+    h += instruccionHtml(ruta, t, 'Cómo completar esta tabla: qué filas incluir, qué debe ir en cada columna y qué evitar.');
     h += '<div class="cmp"><label class="chk"><input type="checkbox" data-ruta="' + ruta + '" data-k="obligatorio"' + (t.obligatorio ? ' checked' : '') + '> Obligatoria</label>' + ayuda('Si falta, el documento no se considera completo.') + '</div>';
     return h + '</div></div>';
   }
@@ -188,7 +202,7 @@
     C.bloques.forEach(function (b, bi) {
       var validado = (b.validacion && b.validacion.estado) === 'validado';
       hb += '<div class="bloque-card"><div class="campo-cab" style="margin:0 -16px;"><div><span class="etq">Bloque que se repite: ' + esc(b.etiqueta || b.id) + '</span>' + (b.padre ? '<span class="id">dentro de ' + esc(b.padre) + '</span>' : '') + (b.multiplicidad ? '<span class="id">repeticiones ' + esc(b.multiplicidad) + '</span>' : '') + '<span class="id">' + esc(b.ancla_apertura || '') + ' … ' + esc(b.ancla_cierre || '') + '</span></div><div>' + validadoHtml('b:' + bi, b) + '</div></div>';
-      hb += '<div class="cmp" style="margin-top:12px;"><label class="t">Instrucción para TaloX</label>' + ayuda('Cuándo y cuántas veces se repite este bloque, y qué debe llevar cada repetición.') + '<textarea data-ruta="b:' + bi + '" data-k="instruccion">' + esc(b.instruccion || '') + '</textarea></div>';
+      hb += instruccionHtml('b:' + bi, b, 'Cuándo y cuántas veces se repite este bloque, y qué debe llevar cada repetición.', 'margin-top:12px;');
       (b.campos || []).forEach(function (c, ci) { hb += campoHtml('b:' + bi + ':' + ci, c, true); });
       hb += '</div>';
     });
@@ -265,6 +279,11 @@
     if (ruta) {
       var o = obtener(ruta);
       if (t.hasAttribute('data-validar')) {
+        if (t.checked && o.instruccion_anterior != null) {
+          t.checked = false;
+          dlgAviso('Antes de validar, decide la instrucción de este elemento: la cambiaron en el documento de Drive. Usa «Mantener la anterior», «Usar la nueva» o escribe la instrucción final.');
+          return;
+        }
         if (t.checked) {
           if (!quien()) {
             t.checked = false;
@@ -303,6 +322,11 @@
           conoc.origen = 'consultor';
           o.conocimiento = (conoc.metodologia == null && conoc.consulta == null) ? null : conoc; cambio = true;
         } else if (t.type === 'checkbox') { o[k] = t.checked; cambio = true; }
+        else if (k === 'instruccion' && o.instruccion_anterior != null) {
+          // Con decisión pendiente, solo cuenta lo que la persona escribe: un recuadro vacío no borra nada.
+          if (t.value.trim() === '') return;
+          o.instruccion = t.value; delete o.instruccion_anterior; cambio = true;
+        }
         else { o[k] = t.value === '' ? null : t.value; if (k === 'instruccion') o[k] = t.value; cambio = true; }
       }
       if (cambio && invalidar(o)) refrescarTarjeta(ruta);
@@ -336,6 +360,12 @@
   }
   function alClick(ev) {
     var t = ev.target;
+    if (t.hasAttribute('data-usar-instr')) {
+      var oi = obtener(t.getAttribute('data-ruta'));
+      if (t.getAttribute('data-usar-instr') === 'anterior') oi.instruccion = oi.instruccion_anterior;
+      delete oi.instruccion_anterior;
+      invalidar(oi); render(); return;
+    }
     if (t.hasAttribute('data-corregir-origen')) { origenAbierto[t.getAttribute('data-corregir-origen')] = true; render(); return; }
     if (t.id === 'confirmarGlobales') {
       globalesPendientes().forEach(function (k) { C[k].origen = 'validada'; });
