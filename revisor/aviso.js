@@ -39,12 +39,12 @@
     var h;
     if (faltan.length) {
       el.className = 'falta';
-      h = '<b>Falta:</b> ' + faltan.map(function (x) { return esc(String(x).replace(/[.\s]+$/, '')); }).join('; ') + '. Después apretá ' + btn + '.';
+      h = '<b>Falta:</b> ' + faltan.map(function (x) { return esc(String(x).replace(/[.\s]+$/, '')); }).join(', ') + '. Después apretá ' + btn + '.';
     } else {
       el.className = '';
       h = '<b>✓ Todo listo.</b> ' + (o.info ? esc(o.info) + ' ' : '') + 'Apretá ' + btn + '.' + (o.despues ? ' ' + esc(typeof o.despues === 'function' ? o.despues() : o.despues) : '');
     }
-    if (avisos.length) h += '<span class="av">A tener en cuenta: ' + avisos.map(esc).join('; ') + '.</span>';
+    if (avisos.length) h += '<span class="av">A tener en cuenta: ' + avisos.map(esc).join('. ') + '.</span>';
     el.innerHTML = h;
   }
 
