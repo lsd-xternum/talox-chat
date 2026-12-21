@@ -56,12 +56,7 @@
   // HITL 2: revisión final del borrador
   window.TaloXAviso.vigilar({
     boton: '#btnAprobar',
-    faltan: function () {
-      // Puerta de revisión del motor: antes de aprobar se indica cuánto se editó el borrador
-      var radios = document.querySelectorAll('input[name=nivel_aprob]');
-      if (radios.length && !document.querySelector('input[name=nivel_aprob]:checked')) return ['elige cuánto editaste el borrador (sección «Tu decisión»)'];
-      return [];
-    },
+    faltan: function () { return []; },
     avisos: function () { return []; },
     info: 'Lee el reporte de auditoría y el borrador.',
     despues: function () { return 'Si necesita cambios, escribe qué cambiar y pulsa ' + rotulo('btnIterar') + '. Si no corresponde seguir, pulsa ' + rotulo('btnCancelar') + '.'; }
