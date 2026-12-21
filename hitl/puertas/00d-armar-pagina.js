@@ -1,6 +1,6 @@
 // Puerta de datos del motor de rutas (HITL 1). Diseño, estructura y textos de la pantalla original
 // "TaloX - 02 HITL 1 (Encuadre y Selección Web)", adaptados a los datos de puerta_datos_leer y a la decisión por ruta-decidir.
-// Los scripts del repo talox-chat (hitl1/archivos.js, revisor/*) se cargan igual que en la pantalla original.
+// Código fuente en el repo talox-chat: hitl/puertas/00d-armar-pagina.js
 const d = $('Leer datos de la puerta').first().json || {};
 const archivos = ((($input.first().json) || {}).archivos) || [];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -213,3 +213,4 @@ const html = cabeza('XTERNUM · Validación de Encuadre') + `<body>
 </html>`;
 
 return [{ json: { html } }];
+
