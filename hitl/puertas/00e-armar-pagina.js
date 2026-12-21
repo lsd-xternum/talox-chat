@@ -1,6 +1,6 @@
 // Puerta de revisión del motor de rutas (HITL 2). Diseño, estructura y textos de la pantalla original
 // "TaloX - 03 HITL 2 (Revisión Final Web)", adaptados a los datos de puerta_revision_leer y a la decisión por ruta-decidir.
-// Decisiones del motor: aprobado (con nivel de edición), devuelto (con lo que hay que cambiar) y cancelado.
+// Código fuente en el repo talox-chat: hitl/puertas/00e-armar-pagina.js
 const d = $input.first().json || {};
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const R = 'https://lsd-xternum.github.io/talox-chat/';
@@ -161,3 +161,4 @@ const html = cabeza('XTERNUM · Revisión Final') + `<body>
 </html>`;
 
 return [{ json: { html } }];
+
