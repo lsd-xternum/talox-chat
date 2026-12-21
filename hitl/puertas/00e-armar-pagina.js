@@ -5,7 +5,7 @@ const d = $input.first().json || {};
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const R = 'https://lsd-xternum.github.io/talox-chat/';
 const LOGO = '<img class="logo" src="' + R + 'revisor/logo.svg?v=8" alt="XTERNUM">';
-const SCRIPTS = '<script src="' + R + 'revisor/textos.js?v=1"></script><script src="' + R + 'revisor/dialogos.js?v=1"></script><script src="' + R + 'revisor/hitl-dialogos.js?v=4"></script><script src="' + R + 'revisor/avisos-hitl.js?v=4"></script>';
+const SCRIPTS = '<script src="' + R + 'revisor/textos.js?v=1"></script><script src="' + R + 'revisor/dialogos.js?v=1"></script><script src="' + R + 'revisor/hitl-dialogos.js?v=4"></script><script src="' + R + 'revisor/avisos-hitl.js?v=5"></script>';
 const EXTRA = '.niveles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:6px}.nivel{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--borde);border-radius:10px;padding:12px 14px;background:#fff;cursor:pointer}.nivel:hover{border-color:var(--verde-3)}.nivel input{margin-top:3px;width:17px;height:17px;accent-color:var(--verde);flex:none}.nivel strong{display:block;font-family:"Montserrat",Arial,sans-serif;font-size:13.5px;color:var(--negro)}.nivel small{color:var(--suave);font-size:12.5px}.nivel.activo{border-color:var(--verde);background:#F3FAF5}.texto-borrador{white-space:pre-wrap;font-size:14.5px;line-height:1.6;color:var(--negro);margin:0}.sub-campo{font-family:"Montserrat",Arial,sans-serif;font-size:12.5px;font-weight:700;color:var(--verde-texto);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 4px}.sub-campo:first-child{margin-top:0}.item-lista{border-left:3px solid var(--borde);padding-left:12px;margin:8px 0}.md p{margin:0 0 8px;font-size:14.5px;line-height:1.6;color:var(--negro)}.md p:last-child{margin-bottom:0}.md ul,.md ol{margin:4px 0 10px;padding-left:22px;font-size:14.5px;line-height:1.6;color:var(--negro)}.md li{margin:2px 0}.md table.doc-table{margin:4px 0 12px}.md table.doc-table th{white-space:normal}.marca{background:#FFF1B8;border-radius:4px;padding:0 4px;font-weight:700;font-size:.92em;color:#6B4E00}.insignias{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.insignia-campo{font-size:11.5px;font-weight:700;color:var(--turquesa);background:#EAF3F7;border-radius:999px;padding:2px 10px}.que-se-pidio{margin:0 0 12px;font-size:13px;color:var(--suave)}.que-se-pidio summary{cursor:pointer;font-weight:700;color:var(--turquesa)}.que-se-pidio p{margin:6px 0 0;line-height:1.5}.guia-caja{background:#F3FAF5;border:1px solid #CFE8D6;border-left:5px solid var(--verde);border-radius:8px;padding:14px 18px;margin:0 0 16px}.guia-caja h4{font-family:"Montserrat",Arial,sans-serif;font-size:14px;margin:0 0 6px;color:var(--verde-texto)}.guia-caja ul{margin:6px 0 0;padding-left:20px;font-size:13.5px;line-height:1.55;color:var(--texto)}.guia-caja p{margin:0;font-size:13.5px;line-height:1.55}.ficha{border:1px solid var(--borde);border-radius:8px;padding:10px 14px;margin:8px 0;background:#FBFBFA}.ficha-tit{font-family:"Montserrat",Arial,sans-serif;font-size:12.5px;font-weight:700;color:var(--verde-texto);margin-bottom:4px}@media (max-width:768px){.pie{position:static;box-shadow:none}.pagina{padding-bottom:16px}}';
 const cabeza = titulo => '<!DOCTYPE html>\n<html lang="es">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>' + titulo + '</title>\n  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">\n  <link rel="stylesheet" href="' + R + 'hitl/hitl2.css?v=1">\n  <style>' + EXTRA + '</style>\n</head>\n';
 
@@ -90,19 +90,14 @@ const guiaRevision = '<div class="guia-caja"><h4>Cómo revisar este borrador</h4
   '<li>Cada recuadro es un campo de la plantilla, con el mismo nombre que tendrá en el documento. Las tablas y listas se ven aquí como saldrán en el documento.</li>' +
   '<li>Abre «Qué se le pidió a TaloX en este campo» para comparar el texto con lo que pedía la plantilla.</li>' +
   '<li>Las marcas en amarillo piden tu atención: <span class="marca">[SUGERENCIA IA]</span> es algo que TaloX propone y no está en los insumos (confírmalo o descártalo), <span class="marca">[A RELEVAR]</span> es un dato que falta conseguir, <span class="marca">[SIN INFORMACIÓN]</span> y <span class="marca">[NO ABORDADO…]</span> indican que los insumos no lo traen.</li>' +
-  '<li>Aquí el texto no se edita. Si algo está mal, escribe qué cambiar en la barra de abajo y pulsa «Re-iterar con IA». Si está bien, ve a «Tu decisión» y aprueba.</li></ul></div>';
+  '<li>Aquí el texto no se edita. Si algo está mal, escribe qué cambiar en la barra de abajo y pulsa «Re-iterar con IA». Si está bien, pulsa «Aprobar y generar el documento».</li></ul></div>';
 
 const titulo = d.plantilla_nombre || d.producto_nombre || 'Entregable de Consultoría';
 const docTxt = d.documentos > 1 && d.documento ? ' · Documento <strong>' + esc(d.documento) + ' de ' + esc(d.documentos) + '</strong>' : '';
-const NIVELES = [['sin_edicion', 'Sin edición', 'Lo apruebas tal cual.'], ['edicion_menor', 'Edición menor', 'Cambios puntuales.'], ['rehecho', 'Rehecho', 'Tuviste que reescribir casi todo.']];
-const nivelesHtml = '<div class="niveles">' + NIVELES.map(n => '<label class="nivel"><input type="radio" name="nivel_aprob" value="' + n[0] + '"><span><strong>' + n[1] + '</strong><small>' + n[2] + '</small></span></label>').join('') + '</div>';
-
 const D = { ejecucion_id: d.ejecucion_id, token: d.token };
 const CLIENTE = String.raw`
 var D = __DATOS__;
 function $(id) { return document.getElementById(id); }
-document.querySelectorAll('input[name=nivel_aprob]').forEach(function (r) { r.addEventListener('change', function () { document.querySelectorAll('.nivel').forEach(function (l) { l.classList.toggle('activo', !!l.querySelector('input:checked')); }); }); });
-function nivel() { var r = document.querySelector('input[name=nivel_aprob]:checked'); return r ? r.value : ''; }
 function bloquearBotones(mensaje) {
   document.querySelectorAll('.boton, .boton-rechazo, .boton-iterar').forEach(function (b) { b.disabled = true; b.style.opacity = '0.5'; b.style.cursor = 'not-allowed'; });
   if (mensaje) { var b = $('btnAprobar'); if (b) b.textContent = mensaje; }
@@ -122,14 +117,9 @@ function decidir(cuerpo) {
     .then(function (r) { return r.json().catch(function () { return {}; }); });
 }
 function fallo(j) { alert((j && (j.motivo || j.mensaje)) || 'No se pudo registrar tu respuesta.'); desbloquearBotones(); }
-function validarAntesDeAprobar() {
-  if (!nivel()) { alert('Antes de aprobar, elige cuánto editaste el borrador en la sección «Tu decisión».'); var s = $('secNivel'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
-  return true;
-}
 function enviarAprobacion() {
-  if (!validarAntesDeAprobar()) return;
   bloquearBotones('Publicando...');
-  decidir({ ejecucion_id: D.ejecucion_id, token: D.token, decision: 'aprobado', datos: { nivel_aprobacion: nivel() } }).then(function (j) {
+  decidir({ ejecucion_id: D.ejecucion_id, token: D.token, decision: 'aprobado', datos: {} }).then(function (j) {
     if (j && j.ok) confirmar('¡Borrador aprobado!', 'TaloX arma el documento con la plantilla de <b>XTERNUM</b> y te avisa en el muro con el enlace.', true);
     else fallo(j);
   }).catch(function (err) { alert('Error en el envío: ' + err.message); desbloquearBotones(); });
@@ -182,11 +172,6 @@ const html = cabeza('XTERNUM · Revisión Final') + `<body>
               ` + guiaRevision + `
               ` + (d.objetivo ? '<div class="resumen-box"><span class="lbl">Objetivo del pedido</span><p>' + esc(d.objetivo) + '</p></div>' : '') + `
               ` + (bloques || '<p style="color:var(--suave);">No se recibieron secciones para este entregable.</p>') + `
-            </section>
-            <section class="seccion" id="secNivel">
-              <h2><span class="num">3</span>Tu decisión</h2>
-              <p class="ayuda">Para aprobar, elige abajo cuánto tuviste que editar este borrador y pulsa «Aprobar y generar el documento». Si necesita cambios antes de aprobarlo, no elijas nada: escribe el ajuste en la barra de abajo y pulsa «Re-iterar con IA». Si no corresponde seguir, usa «Cancelar el pedido».</p>
-              ` + nivelesHtml + `
             </section>
           </div>
         </main>
