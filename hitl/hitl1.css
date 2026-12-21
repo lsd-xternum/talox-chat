@@ -1,0 +1,105 @@
+/* Estilo de la pantalla HITL 1 (puerta de datos), tal como estaba en el flujo 02. */
+:root{
+  --verde:#00A551; --verde-2:#62BA46; --verde-3:#8BC53F; --verde-4:#B2D235; --verde-texto:#00843F;
+  --violeta:#62499A; --magenta:#A8007C; --turquesa:#006C97;
+  --negro:#1D1D1B; --texto:#3C3C3B; --suave:#706F6F; --borde:#DADADA; --fondo:#F4F6F2; --blanco:#FFFFFF;
+  --error:#B3261E; --error-fondo:#FDF2F2; --error-borde:#F87171; --aviso-fondo:#FFF7E0; --aviso-borde:#E8C35A;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Lato",Arial,sans-serif;color:var(--texto);background:var(--fondo);font-size:15px;line-height:1.5}
+h1,h2,h3,.titulo{font-family:"Montserrat",Arial,sans-serif;color:var(--negro);margin:0}
+.pagina{max-width:1080px;margin:0 auto;padding:24px 16px 200px}
+.tarjeta{background:var(--blanco);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.franja{height:6px;background:linear-gradient(90deg,var(--verde-4),var(--verde-3),var(--verde-2),var(--verde))}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 32px;border-bottom:1px solid var(--borde);flex-wrap:wrap}
+.cabecera .logo{width:150px;height:auto;flex:none}
+.cabecera .paso{font-family:"Montserrat",Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--verde-texto)}
+.cabecera h1{font-size:24px;font-weight:700;margin-top:4px}
+.cabecera .sub{color:var(--suave);margin-top:2px}
+.cabecera .textos{flex:1;min-width:240px}
+.cuerpo{padding:8px 32px 32px}
+.seccion{padding-top:28px}
+.seccion h2{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.seccion h2 .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--negro);color:#fff;font-size:13px}
+.ayuda{color:var(--suave);font-size:14px;margin:4px 0 14px}
+
+.aviso-caja{background:var(--aviso-fondo);border:1px solid var(--aviso-borde);border-left:5px solid #F59E0B;border-radius:8px;padding:16px 20px;margin-bottom:20px}
+.aviso-caja.limpio{background:#EBF5EC;border:1px solid #BCE3C5;border-left:5px solid var(--verde)}
+.aviso-caja h4{font-family:"Montserrat",Arial,sans-serif;font-size:14px;margin:0 0 8px 0;color:var(--negro)}
+.aviso-caja ul{margin:0;padding-left:18px;font-size:13.5px}
+.aviso-caja li{margin-bottom:4px}
+
+.resumen-box{background:#F7F8F6;border:1px solid var(--borde);border-left:4px solid var(--verde);border-radius:8px;padding:14px 18px;margin-bottom:20px}
+.resumen-box .lbl{display:block;font-size:12px;text-transform:uppercase;color:var(--verde-texto);letter-spacing:0.05em;margin-bottom:4px;font-weight:700;font-family:"Montserrat",Arial,sans-serif}
+.resumen-box p{margin:0;font-size:14.5px;color:var(--negro);line-height:1.6}
+
+table.doc-table{width:100%;border-collapse:collapse;margin-top:8px;margin-bottom:16px;background:#fff}
+table.doc-table th,table.doc-table td{border:1px solid var(--borde);padding:10px 14px;font-size:14px;text-align:left;vertical-align:top}
+table.doc-table th{background-color:#F7F8F6;color:var(--negro);font-family:"Montserrat",Arial,sans-serif;font-size:13px;font-weight:700}
+table.doc-table th.col-label{width:22%}
+
+input[type=text],textarea{
+  width:100%;font:inherit;color:var(--negro);background:#fff;border:1px solid var(--borde);
+  border-radius:8px;padding:9px 12px;transition:border-color .15s, outline .15s;line-height:1.5;resize:none;
+}
+input[type=text]:focus,textarea:focus{outline:2px solid var(--verde);outline-offset:1px;border-color:var(--verde);background:#fff}
+
+.insignia{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#EEF0EC;color:var(--texto)}
+.insignia-verde{background:#EBF5EC;color:var(--verde-texto)}
+.insignia-turquesa{background:#EBF3F8;color:var(--turquesa)}
+.insignia-aviso{background:#FEF3C7;color:#92400E}
+
+.grid-archivos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.card-archivo{border:1.5px solid var(--borde);border-radius:10px;padding:12px 14px;background:#fff;display:flex;align-items:flex-start;gap:12px;transition:border-color .15s, background .15s}
+.card-archivo:hover{border-color:var(--verde);background:#FBFDFB}
+.card-archivo.sugerido{border-color:#BCE3C5;background:#FAFCF9}
+.card-archivo-info{flex:1}
+.card-archivo-info .tit{font-weight:700;font-size:13.5px;color:var(--negro);margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card-archivo-info .tit a{color:var(--turquesa);text-decoration:none}
+.card-archivo-info .tit a:hover{text-decoration:underline}
+.card-archivo-info .meta{font-size:11.5px;color:var(--suave);margin-bottom:4px}
+.card-archivo-info .criterio{font-size:12px;color:var(--verde-texto);font-weight:600;margin:0}
+
+.pie{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borde);box-shadow:0 -4px 12px rgba(0,0,0,.08);z-index:10}
+.pie-interior{max-width:1080px;margin:0 auto;padding:14px 32px;display:flex;flex-direction:column;gap:12px}
+.iteracion-caja{display:flex;align-items:center;gap:10px;background:var(--fondo);border:1px solid var(--borde);border-left:4px solid var(--turquesa);border-radius:8px;padding:10px 16px}
+.iteracion-caja input{font-size:13.5px;padding:8px 12px;background:#fff;flex:1}
+.fila-acciones-finales{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+.boton-iterar{
+  font-family:"Montserrat",Arial,sans-serif;font-weight:700;font-size:13px;letter-spacing:.02em;
+  background:#fff;color:var(--turquesa);border:1.5px solid var(--turquesa);border-radius:8px;padding:9px 16px;
+  cursor:pointer;white-space:nowrap;transition:all .15s;
+}
+.boton-iterar:hover{background:#EBF3F8}
+
+.boton-rechazo{
+  font-family:"Montserrat",Arial,sans-serif;font-weight:700;font-size:13.5px;letter-spacing:.02em;
+  background:#fff;color:var(--error);border:1.5px solid var(--error-borde);border-radius:8px;padding:11px 18px;
+  cursor:pointer;transition:all .15s;white-space:nowrap;
+}
+.boton-rechazo:hover{background:var(--error-fondo);border-color:var(--error)}
+
+.boton{
+  font-family:"Montserrat",Arial,sans-serif;font-weight:700;font-size:13.5px;letter-spacing:.02em;
+  background:var(--verde-texto);color:#fff;border:none;border-radius:8px;padding:12px 26px;
+  cursor:pointer;transition:background .15s;white-space:nowrap;
+}
+.boton:hover{background:#006E34}
+
+.confirmacion{text-align:center;padding:64px 32px}
+.confirmacion .tilde{width:64px;height:64px;border-radius:50%;background:var(--verde);color:#fff;font-size:34px;line-height:64px;margin:0 auto 18px}
+.confirmacion .cruz{width:64px;height:64px;border-radius:50%;background:var(--error);color:#fff;font-size:34px;line-height:64px;margin:0 auto 18px}
+.confirmacion h2{font-size:22px}
+.confirmacion p{color:var(--suave);max-width:560px;margin:10px auto 0;line-height:1.6}
+
+@media (max-width:768px){
+  .cabecera,.cuerpo{padding-left:18px;padding-right:18px}
+  .pie-interior{padding:12px 18px}
+  .cabecera .logo{order:-1;width:110px}
+  .grid-archivos{grid-template-columns:1fr}
+  .iteracion-caja{flex-direction:column;align-items:stretch}
+  .fila-acciones-finales{flex-direction:column;width:100%}
+  .boton,.boton-rechazo{width:100%}
+}
