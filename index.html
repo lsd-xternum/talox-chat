@@ -1334,7 +1334,7 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
       const objetivo = typeof md === 'string' ? md : ((md && (md.tarea_descripcion || md.resumen_analisis)) || '');
       return {
         cliente: cliente,
-        clase: payload.linea === 'propuesta' ? 'propuesta' : (cliente ? (interno ? (payload.producto_codigo ? 'interno' : 'consulta') : 'entregable') : ''),
+        clase: payload.linea === 'propuesta' ? 'propuesta' : payload.linea === 'contenido' ? 'contenido' : (cliente ? (interno ? (payload.producto_codigo ? 'interno' : 'consulta') : 'entregable') : ''),
         producto: payload.producto_codigo || '',
         objetivo: objetivo && objetivo !== 'Sin descripción' ? objetivo : '',
         aprobador: payload.aprobador ? String(payload.aprobador).trim() : '',
@@ -1735,7 +1735,9 @@ Te aviso por acá, en el muro de TaloX, cada vez que haya algo para decidir.`;
         const { data: lan, error: lanErr } = await supabaseClient.rpc('pedido_lanzar', { p_encuadre: encuadreActual() });
         if (lanErr) throw new Error(lanErr.message);
         if (lan && lan.ok) {
-          const msgRuta = (esArquitecto && !payload.producto_codigo)
+          const msgRuta = payload.linea === 'contenido'
+            ? `🚀 **Preguntas y respuestas del posteo en camino**.\n\nLas veo acá, en el muro de TaloX, cuando estén listas.`
+            : (esArquitecto && !payload.producto_codigo)
             ? `🚀 **Consulta enviada al Arquitecto Jefe**.\n\nLa respuesta aparece acá, en el muro de TaloX, cuando esté lista.`
             : `🚀 **Pedido lanzado para ${escHtml(clienteActual)}**${payload.producto_nombre ? ' · ' + escHtml(payload.producto_nombre) : ''}.\n\nTe aviso por acá cuando haya algo para decidir.`;
           // El tiempo de esta visita queda ligado al pedido: una consulta al Arquitecto Jefe cuenta como mejora de TaloX.
