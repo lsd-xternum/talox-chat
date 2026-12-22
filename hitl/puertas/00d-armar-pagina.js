@@ -66,7 +66,7 @@ let cuerpo = '';
 cuerpo += sec(NUM.diag, 'Diagnóstico y Resumen del Encargo', 'Lo que TaloX entendió del pedido. Si algo no coincide con lo que querías, corrígelo en «Objetivo concreto» (sección ' + NUM.enr + ') o cancela el encargo.', alertasHtml + '<div class="resumen-box"><span class="lbl">Resumen Ejecutivo para el Consultor</span><p>' + esc(d.objetivo || 'Sin descripción del pedido.') + '</p></div>');
 cuerpo += sec(NUM.enr, 'Enrutamiento Técnico del Especialista', 'Qué servicio del catálogo se aplica y con qué plantilla se redacta.', '<table class="doc-table"><tr><th class="col-label">Servicio Oficial</th><td><strong>' + esc(d.producto_nombre || 'Servicio General') + '</strong><div class="nota-celda">Es el producto que se pidió. Si no es el correcto, cancela el encargo (botón de abajo) y vuelve a pedirlo desde TaloX.</div></td></tr>' + filaPlantilla + '<tr><th class="col-label">Objetivo Concreto</th><td><textarea id="objetivo_concreto" rows="3">' + esc(d.objetivo || '') + '</textarea><div class="nota-celda">Para qué se hace este documento y qué decisión del cliente apoya. El especialista lo toma como objetivo al redactar: edítalo solo si quedó impreciso.</div></td></tr></table>');
 if (pArchivos) cuerpo += sec(NUM.ins, 'Insumos y Materia Prima (Google Drive)', 'Estos son los archivos de las carpetas de este cliente. Para cada uno, elige «Documento Principal» o «Doc de Contexto» si TaloX debe leerlo, o déjalo en «No incluir» si no aplica. Lo que no incluyas no se lee.' + (pTexto ? ' Si no hay nada en Drive, puedes pegar el material en la sección ' + NUM.mat + '.' : ''), insumosHtml);
-cuerpo += sec(NUM.esq, 'Esquema y Variables de Trabajo', 'Datos que la plantilla necesita y que TaloX no puede sacar de los documentos: los escribes tú. Cada recuadro dice qué poner. Los campos con <span class="req">*</span> son obligatorios.', '<table class="doc-table" id="tablaCampos"></table><div id="notaFecha"></div>');
+cuerpo += sec(NUM.esq, 'Esquema y Variables de Trabajo', 'Datos que la plantilla necesita y que TaloX no puede sacar de los documentos: los escribes tú. Cada recuadro dice qué poner. Los campos con <span class="req">*</span> son obligatorios y los marcados «opcional» puedes dejarlos vacíos.', '<table class="doc-table" id="tablaCampos"></table><div id="notaFecha"></div>');
 if (pTexto) cuerpo += sec(NUM.mat, pTexto.opcional ? 'Instrucciones Adicionales para el Especialista (Opcional)' : 'Material para el especialista', pTexto.opcional
   ? 'Si quieres, escribe aquí el enfoque que debe tener el documento o pega material que no esté en Drive. El especialista lo recibe junto con los archivos que elegiste.'
   : 'Pega aquí la transcripción, las notas o el material a procesar. ' + (NUM.ins ? 'Si ya elegiste archivos de Drive en la sección ' + NUM.ins + ', puedes dejarlo vacío.' : ''),
@@ -125,8 +125,9 @@ function pintarCampos() {
   t.innerHTML = campos.map(function (q) {
     var f = voc('formato', (g[q.id] || {}).formato);
     var ayuda = (q.pregunta ? e(q.pregunta) : 'Completa este dato tal como debe aparecer en el documento.') + (f ? ' <span class="opt">(' + e(f.descripcion.replace(/\.$/, '')) + ')</span>' : '');
-    return '<tr><th class="col-label">' + e(q.etiqueta || q.id) + ' <span class="req" title="Obligatorio">*</span></th><td><span class="pregunta-campo">' + ayuda + '</span>' +
-      '<textarea rows="2" data-esquema-campo="' + e(q.id) + '">' + e(previos[q.id] || '') + '</textarea></td></tr>';
+    var opc = q.obligatorio === false;
+    return '<tr><th class="col-label">' + e(q.etiqueta || q.id) + (opc ? ' <span class="opt">(opcional)</span>' : ' <span class="req" title="Obligatorio">*</span>') + '</th><td><span class="pregunta-campo">' + ayuda + (opc ? ' <span class="opt">Puedes dejarlo vacío.</span>' : '') + '</span>' +
+      '<textarea rows="2" data-esquema-campo="' + e(q.id) + '"' + (opc ? '' : ' data-obligatorio') + '>' + e(previos[q.id] || '') + '</textarea></td></tr>';
   }).join('');
   inicializarAlturas();
 }
@@ -170,7 +171,7 @@ function validarAntesDeAprobar() {
   var pTx = D.preguntas.filter(function (p) { return p.tipo === 'texto_largo'; })[0];
   if (pPl && !plantillaElegida()) { alert('Elige la plantilla del documento en la sección ' + D.nums.enr + '.'); if ($('plantilla')) $('plantilla').focus(); return false; }
   var vacio = null;
-  document.querySelectorAll('[data-esquema-campo]').forEach(function (i) { if (!vacio && !i.value.trim()) vacio = i; });
+  document.querySelectorAll('[data-esquema-campo][data-obligatorio]').forEach(function (i) { if (!vacio && !i.value.trim()) vacio = i; });
   if (vacio) { alert('Completa los datos obligatorios de la sección ' + D.nums.esq + ': sin ellos la plantilla queda con huecos.'); vacio.focus(); return false; }
   var material = $('instrucciones_especialista') ? $('instrucciones_especialista').value.trim() : '';
   if (pTx && !pTx.opcional && !material && !elegidos().length) { alert('Pega el material o elige al menos un archivo de Drive: el especialista necesita algo para trabajar.'); return false; }
@@ -183,7 +184,7 @@ function enviarAprobacion() {
   var pTx = D.preguntas.filter(function (p) { return p.tipo === 'texto_largo'; })[0];
   if (!validarAntesDeAprobar()) return;
   var datosEncargo = {};
-  document.querySelectorAll('[data-esquema-campo]').forEach(function (i) { datosEncargo[i.getAttribute('data-esquema-campo')] = i.value.trim(); });
+  document.querySelectorAll('[data-esquema-campo]').forEach(function (i) { var v = i.value.trim(); if (v || i.hasAttribute('data-obligatorio')) datosEncargo[i.getAttribute('data-esquema-campo')] = v; });
 
   var clasificados = elegidos();
   var total = document.querySelectorAll('.selector-rol-archivo').length;
