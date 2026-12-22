@@ -402,31 +402,48 @@
   }
 
   // Las instrucciones validadas se escriben en el documento de Drive con el usuario de Google de quien guarda: queda en el historial de versiones.
-  // El permiso se pide en una mini pantalla de GitHub Pages (el editor lo sirve n8n con origen aislado y Google no lo autoriza).
-  var DRIVE_URL = 'https://lsd-xternum.github.io/talox-chat/revisor/drive.html?v=1';
+  // El permiso se pide en una ventana propia de GitHub Pages: el editor lo sirve n8n con origen aislado, y un marco dentro de esta pagina hereda ese aislamiento (Google cierra su ventana). Una ventana nueva si escapa del aislamiento.
+  var DRIVE_URL = 'https://lsd-xternum.github.io/talox-chat/revisor/drive.html?v=2';
   function actualizarDrive(plan) {
     return new Promise(function (resolver) {
       var capa = document.createElement('div');
       capa.className = 'drive-fondo';
-      capa.innerHTML = '<div class="drive-caja"><iframe title="Actualizar el documento de Drive" allow="clipboard-write"></iframe>' +
-        '<div class="drive-pie"><span>Si prefieres, déjalo para después: el contrato ya quedó guardado y te lo volveré a ofrecer la próxima vez que guardes.</span><button type="button" class="mini">Ahora no</button></div></div>';
+      capa.innerHTML = '<div class="drive-caja"><div class="drive-cuerpo"><h3>Actualizar el documento de Drive</h3>' +
+        '<p>Para que el documento diga lo mismo que el contrato, TaloX va a cambiar estas instrucciones con tu usuario de Google. As\u00ed tu nombre queda en el historial de versiones del documento.</p>' +
+        '<ul class="drive-lista"></ul><button type="button" class="drive-ir">Actualizar con mi usuario de Google</button><p class="drive-msg"></p></div>' +
+        '<div class="drive-pie"><span>Si prefieres, d\u00e9jalo para despu\u00e9s: el contrato ya qued\u00f3 guardado y te lo volver\u00e9 a ofrecer la pr\u00f3xima vez que guardes.</span><button type="button" class="mini">Ahora no</button></div></div>';
       document.body.appendChild(capa);
-      var fr = capa.querySelector('iframe');
-      function cerrar(r) { window.removeEventListener('message', alMensaje); capa.remove(); resolver(r); }
+      var lista = capa.querySelector('.drive-lista'), ir = capa.querySelector('.drive-ir'), msg = capa.querySelector('.drive-msg');
+      plan.items.forEach(function (i) {
+        var li = document.createElement('li'), b = document.createElement('b'), c = document.createElement('code');
+        b.textContent = i.ruta; c.textContent = i.nuevo; li.appendChild(b); li.appendChild(c); lista.appendChild(li);
+      });
+      var w = null, vigia = null, hecho = false;
+      function aviso(t, mal) { msg.textContent = t || ''; msg.className = 'drive-msg' + (mal ? ' mal' : ''); }
+      function cerrar(r) { hecho = true; clearInterval(vigia); window.removeEventListener('message', alMensaje); capa.remove(); resolver(r); }
       function alMensaje(ev) {
-        if (ev.source !== fr.contentWindow) return;
+        if (!w || ev.source !== w) return;
         var d = ev.data || {};
-        if (d.tipo === 'listo') fr.contentWindow.postMessage({ tipo: 'plan', file_id: plan.file_id, items: plan.items }, '*');
-        else if (d.tipo === 'alto' && d.alto) fr.style.height = Math.min(Number(d.alto) + 4, 420) + 'px';
+        if (d.tipo === 'listo') w.postMessage({ tipo: 'plan', file_id: plan.file_id, items: plan.items }, '*');
         else if (d.tipo === 'resultado') {
+          hecho = true; aviso('Registrando el cambio...');
           llamar('registrar-drive', { file_id: d.file_id, escritos: d.escritos, fallidos: d.fallidos, modified_time: d.modified_time })
             .then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; cerrar({ escritos: d.escritos.length, fallidos: d.fallidos }); })
             .catch(function () { cerrar({ escritos: d.escritos.length, fallidos: d.fallidos, sinRegistro: true }); });
         }
       }
       window.addEventListener('message', alMensaje);
-      capa.querySelector('.drive-pie button').addEventListener('click', function () { cerrar(null); });
-      fr.src = DRIVE_URL;
+      ir.addEventListener('click', function () {
+        w = window.open(DRIVE_URL, 'taloxdrive', 'width=520,height=640');
+        if (!w) { aviso('El navegador bloque\u00f3 la ventana. Permite las ventanas emergentes de esta p\u00e1gina y vuelve a tocar el bot\u00f3n.', true); return; }
+        ir.disabled = true; aviso('Sigue los pasos en la ventana que se abri\u00f3.');
+        clearInterval(vigia);
+        vigia = setInterval(function () {
+          if (hecho || !w || !w.closed) return;
+          clearInterval(vigia); ir.disabled = false; aviso('Se cerr\u00f3 la ventana antes de terminar. Puedes volver a intentarlo.', true);
+        }, 800);
+      });
+      capa.querySelector('.drive-pie button').addEventListener('click', function () { try { if (w) w.close(); } catch (e) {} cerrar(null); });
     });
   }
   function textoDrive(r) {
