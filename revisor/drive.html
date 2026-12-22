@@ -38,10 +38,12 @@
   var plan = null;
   function $(id) { return document.getElementById(id); }
   function estado(m, mal) { $('e').textContent = m || ''; $('e').className = mal ? 'mal' : ''; }
-  function avisar(m) { parent.postMessage(m, '*'); }
+  // Corre en una ventana propia abierta por el editor (window.opener). Si alguna vez se incrusta, usa el padre.
+  var host = window.opener || parent;
+  function avisar(m) { try { host.postMessage(m, '*'); } catch (e) {} }
 
   window.addEventListener('message', function (ev) {
-    if (ev.source !== parent) return;
+    if (ev.source !== host) return;
     var d = ev.data;
     if (!d || d.tipo !== 'plan' || !d.file_id || !Array.isArray(d.items) || !d.items.length) return;
     plan = { file_id: String(d.file_id), items: d.items.map(function (i) { return { ruta: String(i.ruta), viejo: String(i.viejo), nuevo: String(i.nuevo) }; }) };
@@ -96,6 +98,7 @@
     }).then(function (r) {
       estado('Listo, documento actualizado.');
       avisar({ tipo: 'resultado', file_id: plan.file_id, escritos: r.escritos, fallidos: r.fallidos, modified_time: r.modified });
+      if (window.opener) setTimeout(function () { window.close(); }, 1200);
     }).catch(function (e) {
       $('b').disabled = false; estado(e.message, true);
     });
