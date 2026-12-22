@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaloX · Actualizar Drive</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #1c2230; font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .c { padding: 16px 18px; }
+  h3 { margin: 0 0 6px; font-size: 17px; }
+  p { margin: 0 0 10px; color: #4a5263; }
+  ul { margin: 0 0 12px; padding: 0; list-style: none; max-height: 150px; overflow: auto; border: 1px solid #d9dce3; border-radius: 8px; }
+  li { padding: 7px 10px; border-bottom: 1px solid #eceef2; font-size: 12.5px; }
+  li:last-child { border-bottom: 0; }
+  li b { display: block; font-size: 12px; color: #4a5263; font-weight: 600; }
+  li code { display: block; white-space: pre-wrap; word-break: break-word; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  button { background: #1c2230; color: #fff; border: 0; border-radius: 8px; padding: 11px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  #e { margin: 10px 0 0; min-height: 20px; }
+  #e.mal { color: #b42318; }
+</style>
+</head>
+<body>
+<div class="c">
+  <h3>Actualizar el documento de Drive</h3>
+  <p>Para que el documento diga lo mismo que el contrato, TaloX va a cambiar estas instrucciones con tu usuario de Google. Así tu nombre queda en el historial de versiones del documento.</p>
+  <ul id="l"></ul>
+  <button id="b" type="button" disabled>Actualizar con mi usuario de Google</button>
+  <p id="e"></p>
+</div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(function () {
+  // Esta pantalla corre en GitHub Pages porque el editor lo sirve n8n con origen aislado y Google no autoriza ese origen.
+  // El permiso y el token viven solo acá: al editor solo le vuelve qué se escribió y la fecha del documento.
+  var CLIENT_ID = '67097486926-uaotlael6a5bbutbksgmlrkmgvgsl3r3.apps.googleusercontent.com';
+  var SCOPE = 'https://www.googleapis.com/auth/drive';
+  var plan = null;
+  function $(id) { return document.getElementById(id); }
+  function estado(m, mal) { $('e').textContent = m || ''; $('e').className = mal ? 'mal' : ''; }
+  function avisar(m) { parent.postMessage(m, '*'); }
+
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== parent) return;
+    var d = ev.data;
+    if (!d || d.tipo !== 'plan' || !d.file_id || !Array.isArray(d.items) || !d.items.length) return;
+    plan = { file_id: String(d.file_id), items: d.items.map(function (i) { return { ruta: String(i.ruta), viejo: String(i.viejo), nuevo: String(i.nuevo) }; }) };
+    var ul = $('l'); ul.textContent = '';
+    plan.items.forEach(function (i) {
+      var li = document.createElement('li'), b = document.createElement('b'), c = document.createElement('code');
+      b.textContent = i.ruta; c.textContent = i.nuevo; li.appendChild(b); li.appendChild(c); ul.appendChild(li);
+    });
+    $('b').disabled = false;
+    avisar({ tipo: 'alto', alto: document.querySelector('.c').offsetHeight });
+  });
+
+  function token() {
+    return new Promise(function (res, rej) {
+      var n = 0;
+      (function esperar() {
+        if (window.google && google.accounts && google.accounts.oauth2) {
+          google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID, scope: SCOPE,
+            callback: function (r) { if (r.error || !r.access_token) rej(new Error('Google no dio el permiso.')); else res(r.access_token); },
+            error_callback: function (e) {
+              var t = e && e.type;
+              rej(new Error(t === 'popup_closed' ? 'Cerraste la ventana de Google antes de dar el permiso.' : t === 'popup_failed_to_open' ? 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes y vuelve a intentar.' : 'No se pudo pedir el permiso a Google.'));
+            }
+          }).requestAccessToken();
+        } else if (++n > 50) rej(new Error('No cargó Google. Revisa tu conexión y vuelve a intentar.'));
+        else setTimeout(esperar, 100);
+      })();
+    });
+  }
+  function json(r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); }
+
+  $('b').onclick = function () {
+    if (!plan) return;
+    $('b').disabled = true; estado('Pidiendo el permiso a Google...');
+    var tok;
+    token().then(function (t) {
+      tok = t; estado('Actualizando el documento...');
+      var requests = plan.items.map(function (i) { return { replaceAllText: { containsText: { text: i.viejo, matchCase: true }, replaceText: i.nuevo } }; });
+      return fetch('https://docs.googleapis.com/v1/documents/' + encodeURIComponent(plan.file_id) + ':batchUpdate', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: requests })
+      }).then(json);
+    }).then(function (x) {
+      if (!x.ok) throw new Error(x.status === 403 || x.status === 404 ? 'Tu usuario de Google no tiene permiso para editar este documento.' : ((x.j.error && x.j.error.message) || 'Google devolvió un error (' + x.status + ').'));
+      var rep = x.j.replies || [], escritos = [], fallidos = [];
+      plan.items.forEach(function (i, k) {
+        var n = rep[k] && rep[k].replaceAllText ? Number(rep[k].replaceAllText.occurrencesChanged || 0) : 0;
+        (n > 0 ? escritos : fallidos).push(i.ruta);
+      });
+      return fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(plan.file_id) + '?fields=modifiedTime&supportsAllDrives=true', { headers: { Authorization: 'Bearer ' + tok } })
+        .then(json).then(function (m) { return { escritos: escritos, fallidos: fallidos, modified: (m.j && m.j.modifiedTime) || '' }; });
+    }).then(function (r) {
+      estado('Listo, documento actualizado.');
+      avisar({ tipo: 'resultado', file_id: plan.file_id, escritos: r.escritos, fallidos: r.fallidos, modified_time: r.modified });
+    }).catch(function (e) {
+      $('b').disabled = false; estado(e.message, true);
+    });
+  };
+  avisar({ tipo: 'listo' });
+})();
+</script>
+</body>
+</html>
