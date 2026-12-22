@@ -401,14 +401,53 @@
     }).then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; return j; });
   }
 
+  // Las instrucciones validadas se escriben en el documento de Drive con el usuario de Google de quien guarda: queda en el historial de versiones.
+  // El permiso se pide en una mini pantalla de GitHub Pages (el editor lo sirve n8n con origen aislado y Google no lo autoriza).
+  var DRIVE_URL = 'https://lsd-xternum.github.io/talox-chat/revisor/drive.html?v=1';
+  function actualizarDrive(plan) {
+    return new Promise(function (resolver) {
+      var capa = document.createElement('div');
+      capa.className = 'drive-fondo';
+      capa.innerHTML = '<div class="drive-caja"><iframe title="Actualizar el documento de Drive" allow="clipboard-write"></iframe>' +
+        '<div class="drive-pie"><span>Si prefieres, déjalo para después: el contrato ya quedó guardado y te lo volveré a ofrecer la próxima vez que guardes.</span><button type="button" class="mini">Ahora no</button></div></div>';
+      document.body.appendChild(capa);
+      var fr = capa.querySelector('iframe');
+      function cerrar(r) { window.removeEventListener('message', alMensaje); capa.remove(); resolver(r); }
+      function alMensaje(ev) {
+        if (ev.source !== fr.contentWindow) return;
+        var d = ev.data || {};
+        if (d.tipo === 'listo') fr.contentWindow.postMessage({ tipo: 'plan', file_id: plan.file_id, items: plan.items }, '*');
+        else if (d.tipo === 'alto' && d.alto) fr.style.height = Math.min(Number(d.alto) + 4, 420) + 'px';
+        else if (d.tipo === 'resultado') {
+          llamar('registrar-drive', { file_id: d.file_id, escritos: d.escritos, fallidos: d.fallidos, modified_time: d.modified_time })
+            .then(function (j) { if (j.actualizado_el) D.actualizado_el = j.actualizado_el; cerrar({ escritos: d.escritos.length, fallidos: d.fallidos }); })
+            .catch(function () { cerrar({ escritos: d.escritos.length, fallidos: d.fallidos, sinRegistro: true }); });
+        }
+      }
+      window.addEventListener('message', alMensaje);
+      capa.querySelector('.drive-pie button').addEventListener('click', function () { cerrar(null); });
+      fr.src = DRIVE_URL;
+    });
+  }
+  function textoDrive(r) {
+    if (!r) return 'El documento de Drive todavía no tiene tus instrucciones.';
+    if (r.fallidos && r.fallidos.length) return 'Drive: se actualizaron ' + r.escritos + ' y no pude cambiar ' + r.fallidos.join(', ') + ' (revisa que esas etiquetas sigan en el documento).';
+    return 'Documento de Drive actualizado con tu usuario.';
+  }
+  function conDrive(j) {
+    return j && j.drive_plan && j.drive_plan.hay ? actualizarDrive(j.drive_plan).then(function (r) { return { j: j, drive: textoDrive(r) }; }) : Promise.resolve({ j: j, drive: '' });
+  }
+
   window.guardarContrato = function () {
     bloquear('Guardando contrato...');
-    guardar().then(function (j) { desbloquear(); $('estadoAccion').textContent = j.contrato_estado === 'validado' ? 'Guardado: el contrato está completo y validado.' : 'Guardado. Todavía quedan puntos por validar.'; })
-      .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('guardar el contrato', e.message)); });
+    guardar().then(conDrive).then(function (x) {
+      desbloquear();
+      $('estadoAccion').textContent = (x.j.contrato_estado === 'validado' ? 'Guardado: el contrato está completo y validado.' : 'Guardado. Todavía quedan puntos por validar.') + (x.drive ? ' ' + x.drive : '');
+    }).catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('guardar el contrato', e.message)); });
   };
   window.enviarAprobacion = function () {
     bloquear('Guardando y aprobando la plantilla...');
-    guardar().then(function () { return window.AltaEntregable.guardar(quien()); })
+    guardar().then(conDrive).then(function () { return window.AltaEntregable.guardar(quien()); })
       .then(function () { return llamar('aprobar-plantilla', { ref: D.ref, por: quien() }); })
       .then(function () { confirmar('¡Plantilla aprobada!', 'Ya está en el catálogo de TaloX: se puede ofrecer en los pedidos de sus productos.', true); })
       .catch(function (e) { desbloquear(); if (e.message !== 'sin nombre') dlgAviso(TX.error('aprobar la plantilla', e.message)); });
