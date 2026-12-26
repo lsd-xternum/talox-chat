@@ -168,3 +168,11 @@ body.solo-pendiente .campo-card.validado { display: none; }
 .drive-msg.mal { color: #b42318; }
 .drive-pie { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 18px 14px; border-top: 1px solid #eceef2; font-size: 12.5px; color: #4a5263; }
 .drive-pie button { flex: none; background: #fff; color: #1c2230; border: 1px solid #c3c8d2; border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Filtro por estado (pantalla de especialistas) */
+.filtro-estado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 8px; }
+.filtro-estado .t { font-family: "Montserrat", Arial, sans-serif; font-size: 12px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.filtro-estado button { font: inherit; font-size: 13.5px; font-weight: 700; background: #fff; color: var(--texto); border: 1.5px solid var(--borde); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.filtro-estado button:hover { border-color: var(--verde-2); }
+.filtro-estado button.activo { background: var(--verde-texto); border-color: var(--verde-texto); color: #fff; }
+.filtro-estado button .n { font-weight: 400; opacity: .85; }
