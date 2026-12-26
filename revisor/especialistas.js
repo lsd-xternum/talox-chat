@@ -11,6 +11,39 @@
   var guardadoNombre = TX.nombre(); if (guardadoNombre && $('validadoPor')) $('validadoPor').value = guardadoNombre;
   if ($('validadoPor')) $('validadoPor').addEventListener('input', function () { TX.guardarNombre(quien()); });
 
+  // Filtro por estado de validación. Se oculta con CSS (sin volver a dibujar) para no perder lo que se esté escribiendo en otras tarjetas.
+  var filtro = 'todas';
+  var barra = document.createElement('div');
+  barra.className = 'filtro-estado';
+  barra.setAttribute('role', 'group');
+  barra.setAttribute('aria-label', 'Filtrar por estado de validación');
+  barra.innerHTML = '<span class="t">Mostrar:</span>' +
+    '<button type="button" data-f="todas">Todas <span class="n"></span></button>' +
+    '<button type="button" data-f="pendientes">Sin validar <span class="n"></span></button>' +
+    '<button type="button" data-f="validadas">Validadas <span class="n"></span></button>';
+  cont.parentNode.insertBefore(barra, cont);
+  var vacio = document.createElement('div');
+  vacio.className = 'aviso-caja limpio'; vacio.style.display = 'none';
+  cont.parentNode.insertBefore(vacio, cont.nextSibling);
+  function cumple(e) { return filtro === 'todas' || (filtro === 'validadas') === (e.estado === 'validada'); }
+  function aplicarFiltro() {
+    var visibles = 0;
+    cont.querySelectorAll('.campo-card').forEach(function (c) {
+      var e = LISTA[+c.getAttribute('data-i')]; var ver = cumple(e);
+      c.style.display = ver ? '' : 'none'; if (ver) visibles++;
+    });
+    barra.querySelectorAll('button[data-f]').forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-f') === filtro); b.setAttribute('aria-pressed', b.getAttribute('data-f') === filtro ? 'true' : 'false'); });
+    var val = LISTA.filter(function (e) { return e.estado === 'validada'; }).length;
+    var cuentas = { todas: LISTA.length, pendientes: LISTA.length - val, validadas: val };
+    barra.querySelectorAll('button[data-f]').forEach(function (b) { b.querySelector('.n').textContent = '(' + cuentas[b.getAttribute('data-f')] + ')'; });
+    vacio.style.display = LISTA.length && !visibles ? '' : 'none';
+    vacio.innerHTML = '<div>' + (filtro === 'pendientes' ? 'No hay especialistas sin validar: todos están validados.' : 'Todavía no hay especialistas validados.') + '</div>';
+  }
+  barra.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-f]'); if (!b) return;
+    filtro = b.getAttribute('data-f'); aplicarFiltro();
+  });
+
   function fecha(s) { try { return new Date(s).toLocaleDateString('es-UY'); } catch (e) { return ''; } }
 
   function tarjeta(e, i) {
@@ -28,9 +61,11 @@
   }
 
   function render() {
+    barra.style.display = LISTA.length ? '' : 'none';
     if (!LISTA.length) { cont.innerHTML = '<div class="aviso-caja"><div>No hay especialistas activos registrados. Si falta alguno, avisa al equipo de TaloX.</div></div>'; return; }
     cont.innerHTML = LISTA.map(tarjeta).join('');
     resumen();
+    aplicarFiltro();
   }
 
   function resumen() {
@@ -51,6 +86,10 @@
         e.para_que_sirve = cuerpo.para_que_sirve; e.aplica_a = cuerpo.aplica_a; e.no_aplica_a = cuerpo.no_aplica_a;
         e.estado = j.estado; e.validada_por = j.estado === 'validada' ? quien() : null; e.validada_el = j.estado === 'validada' ? new Date().toISOString() : null;
         var pos = card.getAttribute('data-i'); card.outerHTML = tarjeta(e, pos); resumen();
+        var cuentaVal = LISTA.filter(function (x) { return x.estado === 'validada'; }).length;
+        barra.querySelector('[data-f="todas"] .n').textContent = '(' + LISTA.length + ')';
+        barra.querySelector('[data-f="pendientes"] .n').textContent = '(' + (LISTA.length - cuentaVal) + ')';
+        barra.querySelector('[data-f="validadas"] .n').textContent = '(' + cuentaVal + ')';
         var n = cont.querySelector('.campo-card[data-i="' + pos + '"] [data-r]'); if (n) n.textContent = j.estado === 'validada' ? 'Validada y guardada.' : 'Guardado como borrador.';
       })
       .catch(function (err) { r.className = 'hint malo-txt'; r.textContent = TX.error('guardar la descripción', err.message); });
