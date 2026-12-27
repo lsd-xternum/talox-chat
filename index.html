@@ -1338,7 +1338,9 @@ Ya cargué la información base en el panel de encuadre. Revisemos el objetivo d
         producto: payload.producto_codigo || '',
         objetivo: objetivo && objetivo !== 'Sin descripción' ? objetivo : '',
         aprobador: payload.aprobador ? String(payload.aprobador).trim() : '',
-        proyecto_asana: payload.proyecto_asana ? String(payload.proyecto_asana).trim() : ''
+        proyecto_asana: payload.proyecto_asana ? String(payload.proyecto_asana).trim() : '',
+        // Cada pedido es un solo documento: se informa cuando el chat dejó elegido exactamente uno.
+        documento: (payload.plantillas_propuestas || []).length === 1 ? String(payload.plantillas_propuestas[0].codigo || '') : ''
       };
     }
     const firmaEncuadre = (e) => JSON.stringify(e);
@@ -1463,12 +1465,12 @@ if (esEncargoInterno) {
         divPipe.innerHTML = entregables.map((e, idx) => `
           <div class="task-row">
             <div>
-              <strong style="font-size: 13px; color: var(--xt-texto); display: block;">${idx + 1}. ${escUI(e.nombre || e.codigo)}</strong>
+              <strong style="font-size: 13px; color: var(--xt-texto); display: block;">${escUI(e.nombre || e.codigo)}</strong>
               <span style="font-size: 11.5px; color: var(--xt-texto-muted);">${escUI(e.codigo)}</span>
             </div>
             <span class="insignia insignia-verde">Entregable</span>
           </div>
-        `).join('') + `<div style="font-size: 11.5px; color: var(--xt-texto-muted); padding-top: 10px;">Se generan uno después del otro, en este orden. En el siguiente paso podrás quitar o agregar entregables.</div>`;
+        `).join('') + (entregables.length > 1 ? `<div style="font-size: 11.5px; color: var(--xt-texto-muted); padding-top: 10px;">Cada documento es un pedido aparte. Escribe en el chat cuál quieres pedir.</div>` : '');
         document.getElementById('uiCount').innerText = `${entregables.length} entregable${entregables.length === 1 ? '' : 's'}`;
       } else if (payload.producto_codigo) {
         divPipe.innerHTML = `<div style="font-size: 13px; color: var(--xt-texto-muted); text-align: center; padding: 18px 0; font-style: italic;">Este producto todavía no tiene plantillas asociadas. En el siguiente paso podrás agregar los entregables.</div>`;
