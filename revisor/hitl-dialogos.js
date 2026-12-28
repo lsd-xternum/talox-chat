@@ -91,6 +91,8 @@
   function limpio(t) { return String(t).replace(/\s+/g, ' ').trim(); }
   function texto(t) {
     var c = limpio(t);
+    // La guía de la pantalla nombra el botón con su rótulo anterior
+    if (c.indexOf('«Re-iterar con IA»') > -1) return t.replace('«Re-iterar con IA»', '«Redactar de nuevo»');
     if (EXACTO.hasOwnProperty(c)) return EXACTO[c];
     for (var i = 0; i < PREFIJO.length; i++) if (c.indexOf(PREFIJO[i][0]) === 0) return PREFIJO[i][1] + c.slice(PREFIJO[i][0].length);
     // Identificadores internos de n8n (16 letras/números): no le dicen nada al consultor
