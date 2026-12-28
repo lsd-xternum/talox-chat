@@ -132,7 +132,12 @@ function cliente(E, R0, G) {
     var cabecera = function (sum, f) {
       sum.textContent = '';
       sum.appendChild(el('span', { 'class': 'v-nombre' }, f[P.titulo] || 'Sin título'));
-      if (P.marca && P.marca.rutas.some(function (r) { return leer(f, r) === P.marca.valor; })) sum.appendChild(el('span', { 'class': 'v-marca' }, P.marca.texto));
+      // «salvo» apaga la marca cuando otro campo del mismo lado la levanta (ej. el consultor afirma tener fuentes)
+      if (P.marca && P.marca.rutas.some(function (r) {
+        if (leer(f, r) !== P.marca.valor) return false;
+        var s = P.marca.salvo, base = String(r).slice(0, String(r).lastIndexOf('.') + 1);
+        return !(s && leer(f, base + s.campo) === s.valor && !vacio(leer(f, base + s.texto)));
+      })) sum.appendChild(el('span', { 'class': 'v-marca' }, P.marca.texto));
       if (P.aporte && P.aporte.some(function (r) { return !vacio(leer(f, r)); })) sum.appendChild(el('span', { 'class': 'v-marca' }, 'con tu aporte'));
       (P.resumen || []).forEach(function (r) {
         var v = leer(f, r.ruta);
