@@ -58,7 +58,7 @@
     boton: '#btnAprobar',
     faltan: function () { return []; },
     avisos: function () { return []; },
-    info: 'Lee el reporte de auditoría y el borrador.',
+    info: window.TALOX_VALIDAR ? 'Revisa y corrige los datos.' : 'Lee el reporte de auditoría y el borrador.',
     despues: function () { return 'Si necesita cambios, escribe qué cambiar y pulsa ' + rotulo('btnIterar') + '. Si no corresponde seguir, pulsa ' + rotulo('btnCancelar') + '.'; }
   });
   }
