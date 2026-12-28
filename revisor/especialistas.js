@@ -26,6 +26,12 @@
   vacio.className = 'aviso-caja limpio'; vacio.style.display = 'none';
   cont.parentNode.insertBefore(vacio, cont.nextSibling);
   function cumple(e) { return filtro === 'todas' || (filtro === 'validadas') === (e.estado === 'validada'); }
+  // Cada cuadro crece hasta mostrar todo su texto (las descripciones son largas).
+  function ajustar(t) { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+  function ajustarTodos() { cont.querySelectorAll('textarea[data-k]').forEach(ajustar); }
+  cont.addEventListener('input', function (ev) { if (ev.target.matches('textarea[data-k]')) ajustar(ev.target); });
+  window.addEventListener('resize', ajustarTodos);
+
   function aplicarFiltro() {
     var visibles = 0;
     cont.querySelectorAll('.campo-card').forEach(function (c) {
@@ -36,6 +42,7 @@
     var val = LISTA.filter(function (e) { return e.estado === 'validada'; }).length;
     var cuentas = { todas: LISTA.length, pendientes: LISTA.length - val, validadas: val };
     barra.querySelectorAll('button[data-f]').forEach(function (b) { b.querySelector('.n').textContent = '(' + cuentas[b.getAttribute('data-f')] + ')'; });
+    ajustarTodos();
     vacio.style.display = LISTA.length && !visibles ? '' : 'none';
     vacio.innerHTML = '<div>' + (filtro === 'pendientes' ? 'No hay especialistas sin validar: todos están validados.' : 'Todavía no hay especialistas validados.') + '</div>';
   }
@@ -85,7 +92,7 @@
       .then(function (j) {
         e.para_que_sirve = cuerpo.para_que_sirve; e.aplica_a = cuerpo.aplica_a; e.no_aplica_a = cuerpo.no_aplica_a;
         e.estado = j.estado; e.validada_por = j.estado === 'validada' ? quien() : null; e.validada_el = j.estado === 'validada' ? new Date().toISOString() : null;
-        var pos = card.getAttribute('data-i'); card.outerHTML = tarjeta(e, pos); resumen();
+        var pos = card.getAttribute('data-i'); card.outerHTML = tarjeta(e, pos); resumen(); ajustarTodos();
         var cuentaVal = LISTA.filter(function (x) { return x.estado === 'validada'; }).length;
         barra.querySelector('[data-f="todas"] .n').textContent = '(' + LISTA.length + ')';
         barra.querySelector('[data-f="pendientes"] .n').textContent = '(' + (LISTA.length - cuentaVal) + ')';
